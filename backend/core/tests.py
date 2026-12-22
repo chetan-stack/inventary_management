@@ -8,13 +8,18 @@ from .models import (
     Customer,
     Inspection,
     Inventory,
+    Invoice,
     JobMove,
     Material,
+    Message,
+    Notification,
+    Payment,
     POLine,
     POReviewNote,
     PurchaseOrder,
     Quote,
     Receipt,
+    Return,
     RoutingStep,
     Shipment,
     Supplier,
@@ -752,6 +757,88 @@ class ShipmentApiTests(APITestCase):
         self.assertEqual(detail_resp.status_code, status.HTTP_404_NOT_FOUND)
 
 
+class InvoiceApiTests(APITestCase):
+    def setUp(self):
+        self.company = Company.objects.create(name='Invoice Tester Co')
+        for role in ('accounts', 'dispatch'):
+            User.objects.create_user(username=f'inv_{role}', password='pass12345', role=role, company=self.company)
+        self.customer = Customer.objects.create(name='Acme Corp', company=self.company)
+        po = PurchaseOrder.objects.create(
+            company=self.company, po_number='PO-INV-1', customer=self.customer,
+            po_date='2026-01-01', due_date='2026-02-01',
+        )
+        po_line = POLine.objects.create(purchase_order=po, line_no=1, drawing_no='DWG-INV-1', qty=20)
+        wo = WorkOrder.objects.create(po_line=po_line, due_date='2026-02-01')
+        JobMove.objects.create(work_order=wo, from_stage='material_ordered', to_stage='complete', qty=20)
+        Inspection.objects.create(work_order=wo, inspection_type='final', qty=20, result='passed')
+        self.shipment = Shipment.objects.create(work_order=wo, shipment_no='SHP-INV-1', qty=20)
+
+    def _login(self, role):
+        token_resp = self.client.post('/api/token/', {'username': f'inv_{role}', 'password': 'pass12345'})
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token_resp.data['access']}")
+
+    def _create_invoice(self, invoice_no='INV-1001', amount='1000.00', other_customer=None):
+        return self.client.post('/api/invoices/', {
+            'invoice_no': invoice_no, 'shipment': self.shipment.id, 'amount': amount,
+            'due_date': '2026-03-01',
+            **({'customer': other_customer.id} if other_customer else {}),
+        })
+
+    def test_accounts_can_write_dispatch_read_only(self):
+        self._login('dispatch')
+        forbidden_resp = self._create_invoice()
+        self.assertEqual(forbidden_resp.status_code, status.HTTP_403_FORBIDDEN)
+        read_resp = self.client.get('/api/invoices/')
+        self.assertEqual(read_resp.status_code, status.HTTP_200_OK)
+
+        self._login('accounts')
+        create_resp = self._create_invoice()
+        self.assertEqual(create_resp.status_code, status.HTTP_201_CREATED)
+
+    def test_customer_derived_from_shipment_chain_not_client(self):
+        other_customer = Customer.objects.create(name='Other Customer', company=self.company)
+        self._login('accounts')
+        resp = self._create_invoice(other_customer=other_customer)
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(resp.data['customer'], self.customer.id)
+        invoice = Invoice.objects.get(id=resp.data['id'])
+        self.assertEqual(invoice.customer, self.customer)
+
+    def test_partial_payment_leaves_pending_full_payment_flips_to_paid(self):
+        self._login('accounts')
+        invoice_id = self._create_invoice(amount='1000.00').data['id']
+
+        partial_resp = self.client.post(f'/api/invoices/{invoice_id}/payments/', {
+            'amount': '400.00', 'paid_at': '2026-03-05', 'method': 'bank transfer',
+        })
+        self.assertEqual(partial_resp.status_code, status.HTTP_201_CREATED)
+        invoice = Invoice.objects.get(id=invoice_id)
+        self.assertEqual(invoice.status, 'pending')
+
+        final_resp = self.client.post(f'/api/invoices/{invoice_id}/payments/', {
+            'amount': '600.00', 'paid_at': '2026-03-10', 'method': 'bank transfer',
+        })
+        self.assertEqual(final_resp.status_code, status.HTTP_201_CREATED)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.status, 'paid')
+        self.assertEqual(Payment.objects.filter(invoice=invoice).count(), 2)
+
+    def test_invoice_not_visible_to_other_company(self):
+        self._login('accounts')
+        invoice_id = self._create_invoice().data['id']
+
+        other_company = Company.objects.create(name='Other Invoice Co')
+        User.objects.create_user(username='inv_other', password='pass12345', role='accounts', company=other_company)
+        token_resp = self.client.post('/api/token/', {'username': 'inv_other', 'password': 'pass12345'})
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token_resp.data['access']}")
+
+        list_resp = self.client.get('/api/invoices/')
+        self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(list_resp.data, [])
+        detail_resp = self.client.get(f'/api/invoices/{invoice_id}/')
+        self.assertEqual(detail_resp.status_code, status.HTTP_404_NOT_FOUND)
+
+
 class DeliveryProgressApiTests(APITestCase):
     def setUp(self):
         self.company = Company.objects.create(name='Delivery Tester Co')
@@ -845,3 +932,269 @@ class QuoteApiTests(APITestCase):
         self.assertEqual(list_resp.data, [])
         detail_resp = self.client.get(f'/api/quotes/{self.quote.id}/')
         self.assertEqual(detail_resp.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class CustomerPortalApiTests(APITestCase):
+    def setUp(self):
+        self.company = Company.objects.create(name='Portal Tester Co')
+        self.customer_a = Customer.objects.create(name='Customer A', company=self.company)
+        self.customer_b = Customer.objects.create(name='Customer B', company=self.company)
+        User.objects.create_user(username='sales_user', password='pass12345', role='sales', company=self.company)
+        User.objects.create_user(username='portal_nolink', password='pass12345', role='customer', company=self.company)
+        User.objects.create_user(
+            username='portal_a', password='pass12345', role='customer', company=self.company, customer=self.customer_a,
+        )
+        User.objects.create_user(
+            username='portal_b', password='pass12345', role='customer', company=self.company, customer=self.customer_b,
+        )
+
+        self.po_a = PurchaseOrder.objects.create(
+            company=self.company, po_number='PO-PORTAL-A', customer=self.customer_a,
+            po_date='2026-01-01', due_date='2026-02-01', notes='internal note',
+        )
+        PurchaseOrder.objects.create(
+            company=self.company, po_number='PO-PORTAL-B', customer=self.customer_b,
+            po_date='2026-01-01', due_date='2026-02-01',
+        )
+        po_line_a = POLine.objects.create(purchase_order=self.po_a, line_no=1, drawing_no='DWG-A', qty=5)
+
+        self.quote_a = Quote.objects.create(
+            company=self.company, quote_no='QT-PORTAL-A', customer=self.customer_a,
+            part_description='Bracket', quantity=5, price='100.00',
+        )
+        self.quote_b = Quote.objects.create(
+            company=self.company, quote_no='QT-PORTAL-B', customer=self.customer_b,
+            part_description='Plate', quantity=3, price='50.00',
+        )
+
+        wo_a = WorkOrder.objects.create(po_line=po_line_a, due_date='2026-02-01')
+        self.shipment_a = Shipment.objects.create(work_order=wo_a, shipment_no='SHP-PORTAL-A', qty=5)
+        self.invoice_a = Invoice.objects.create(
+            company=self.company, invoice_no='INV-PORTAL-A', shipment=self.shipment_a, customer=self.customer_a,
+            amount='500.00', due_date='2026-03-01',
+        )
+
+    def _login(self, username):
+        token_resp = self.client.post('/api/token/', {'username': username, 'password': 'pass12345'})
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token_resp.data['access']}")
+
+    def test_unlinked_customer_user_gets_403_on_every_portal_endpoint(self):
+        self._login('portal_nolink')
+        for path in (
+            '/api/portal/orders/', '/api/portal/quotes/', '/api/portal/shipments/',
+            '/api/portal/invoices/', '/api/portal/messages/',
+        ):
+            self.assertEqual(self.client.get(path).status_code, status.HTTP_403_FORBIDDEN, path)
+
+    def test_portal_scoping_isolates_by_customer_not_just_company(self):
+        self._login('portal_a')
+        orders = self.client.get('/api/portal/orders/').data
+        self.assertEqual([o['po_number'] for o in orders], ['PO-PORTAL-A'])
+        self.assertNotIn('notes', orders[0])
+
+        quotes = self.client.get('/api/portal/quotes/').data
+        self.assertEqual([q['quote_no'] for q in quotes], ['QT-PORTAL-A'])
+
+        shipments = self.client.get('/api/portal/shipments/').data
+        self.assertEqual([s['shipment_no'] for s in shipments], ['SHP-PORTAL-A'])
+
+        invoices = self.client.get('/api/portal/invoices/').data
+        self.assertEqual([i['invoice_no'] for i in invoices], ['INV-PORTAL-A'])
+
+    def test_quote_accept_then_second_attempt_returns_400(self):
+        self._login('portal_a')
+        resp = self.client.post(f'/api/portal/quotes/{self.quote_a.id}/accept/')
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.quote_a.refresh_from_db()
+        self.assertEqual(self.quote_a.status, 'approved')
+
+        resp2 = self.client.post(f'/api/portal/quotes/{self.quote_a.id}/accept/')
+        self.assertEqual(resp2.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_quote_reject(self):
+        self._login('portal_b')
+        resp = self.client.post(f'/api/portal/quotes/{self.quote_b.id}/reject/')
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.quote_b.refresh_from_db()
+        self.assertEqual(self.quote_b.status, 'rejected')
+
+    def test_customer_cannot_act_on_other_customers_quote(self):
+        self._login('portal_a')
+        resp = self.client.post(f'/api/portal/quotes/{self.quote_b.id}/accept/')
+        self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_portal_message_create_forces_from_customer_and_identity(self):
+        self._login('portal_a')
+        resp = self.client.post('/api/portal/messages/', {
+            'subject': 'Question', 'body': 'When will this ship?',
+            'from_customer': False, 'customer': self.customer_b.id,
+        })
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        message = Message.objects.get(id=resp.data['id'])
+        self.assertTrue(message.from_customer)
+        self.assertEqual(message.customer, self.customer_a)
+        self.assertEqual(message.company, self.company)
+
+    def test_sales_can_see_and_reply_customer_denied_on_internal_endpoint(self):
+        self._login('sales_user')
+        list_resp = self.client.get('/api/messages/')
+        self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
+
+        reply_resp = self.client.post('/api/messages/', {
+            'customer': self.customer_a.id, 'subject': 'Re: Question', 'body': 'Shipping Friday.',
+            'from_customer': False,
+        })
+        self.assertEqual(reply_resp.status_code, status.HTTP_201_CREATED)
+        reply = Message.objects.get(id=reply_resp.data['id'])
+        self.assertFalse(reply.from_customer)
+        self.assertEqual(reply.company, self.company)
+
+        self._login('portal_a')
+        self.assertEqual(self.client.get('/api/messages/').status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_customer_role_still_denied_on_existing_internal_endpoints(self):
+        self._login('portal_a')
+        self.assertEqual(self.client.get('/api/customers/').status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(self.client.get('/api/purchase-orders/').status_code, status.HTTP_403_FORBIDDEN)
+
+
+class CompanySettingsApiTests(APITestCase):
+    def setUp(self):
+        self.company = Company.objects.create(name='Settings Tester Co')
+        for role in ('admin', 'sales'):
+            User.objects.create_user(
+                username=f'settings_{role}', password='pass12345', role=role, company=self.company,
+            )
+
+    def _login(self, role):
+        token_resp = self.client.post('/api/token/', {'username': f'settings_{role}', 'password': 'pass12345'})
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token_resp.data['access']}")
+
+    def test_admin_can_patch_settings_sales_read_only(self):
+        self._login('sales')
+        get_resp = self.client.get('/api/company-settings/')
+        self.assertEqual(get_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(get_resp.data['name'], 'Settings Tester Co')
+        patch_resp = self.client.patch('/api/company-settings/', {'currency': 'EUR'})
+        self.assertEqual(patch_resp.status_code, status.HTTP_403_FORBIDDEN)
+
+        self._login('admin')
+        patch_resp = self.client.patch('/api/company-settings/', {
+            'currency': 'EUR', 'tax_rate': '7.50', 'po_number_prefix': 'PO-',
+        })
+        self.assertEqual(patch_resp.status_code, status.HTTP_200_OK)
+        self.company.refresh_from_db()
+        self.assertEqual(self.company.currency, 'EUR')
+        self.assertEqual(str(self.company.tax_rate), '7.50')
+        self.assertEqual(self.company.po_number_prefix, 'PO-')
+
+
+class ReturnApiTests(APITestCase):
+    def setUp(self):
+        self.company = Company.objects.create(name='Return Tester Co')
+        for role in ('quality', 'sales', 'store'):
+            User.objects.create_user(
+                username=f'return_{role}', password='pass12345', role=role, company=self.company,
+            )
+        self.customer = Customer.objects.create(name='Acme Corp', company=self.company)
+        self.po = PurchaseOrder.objects.create(
+            company=self.company, po_number='PO-RETURN-1', customer=self.customer,
+            po_date='2026-01-01', due_date='2026-02-01',
+        )
+
+    def _login(self, role):
+        token_resp = self.client.post('/api/token/', {'username': f'return_{role}', 'password': 'pass12345'})
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token_resp.data['access']}")
+
+    def test_quality_and_sales_can_create_return_store_cannot(self):
+        payload = {'purchase_order': self.po.id, 'qty': 3, 'problem': 'Out of tolerance'}
+        self._login('quality')
+        resp = self.client.post('/api/returns/', payload, format='json')
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+
+        self._login('sales')
+        resp = self.client.post('/api/returns/', payload, format='json')
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+
+        self._login('store')
+        resp = self.client.post('/api/returns/', payload, format='json')
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_return_cross_company_isolation(self):
+        other_company = Company.objects.create(name='Other Return Co')
+        User.objects.create_user(
+            username='other_return_admin', password='pass12345', role='admin', company=other_company,
+        )
+        self._login('quality')
+        resp = self.client.post(
+            '/api/returns/', {'purchase_order': self.po.id, 'qty': 2, 'problem': 'Damaged'}, format='json',
+        )
+        return_id = resp.data['id']
+
+        token_resp = self.client.post('/api/token/', {'username': 'other_return_admin', 'password': 'pass12345'})
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token_resp.data['access']}")
+        list_resp = self.client.get('/api/returns/')
+        self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(list_resp.data, [])
+        detail_resp = self.client.get(f'/api/returns/{return_id}/')
+        self.assertEqual(detail_resp.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class NotificationApiTests(APITestCase):
+    def setUp(self):
+        self.company = Company.objects.create(name='Notify Tester Co')
+        self.other_company = Company.objects.create(name='Other Notify Co')
+        self.sales_user = User.objects.create_user(
+            username='notify_sales', password='pass12345', role='sales', company=self.company,
+        )
+        self.other_sales_user = User.objects.create_user(
+            username='notify_sales_2', password='pass12345', role='sales', company=self.company,
+        )
+        User.objects.create_user(
+            username='notify_engineer', password='pass12345', role='engineer', company=self.company,
+        )
+        User.objects.create_user(
+            username='notify_other_company_sales', password='pass12345', role='sales', company=self.other_company,
+        )
+        self.customer = Customer.objects.create(name='Acme Corp', company=self.company)
+        User.objects.create_user(
+            username='notify_portal', password='pass12345', role='customer', company=self.company,
+            customer=self.customer,
+        )
+
+    def _login(self, username):
+        token_resp = self.client.post('/api/token/', {'username': username, 'password': 'pass12345'})
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token_resp.data['access']}")
+
+    def test_portal_message_notifies_only_sales_users_in_same_company(self):
+        self._login('notify_portal')
+        resp = self.client.post('/api/portal/messages/', {'subject': 'Where is my order?', 'body': 'Please advise.'})
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+
+        self.assertEqual(Notification.objects.filter(user=self.sales_user).count(), 1)
+        self.assertEqual(Notification.objects.filter(user=self.other_sales_user).count(), 1)
+        notification = Notification.objects.get(user=self.sales_user)
+        self.assertIn('Acme Corp', notification.message)
+        self.assertIn('Where is my order?', notification.message)
+
+        # Non-sales roles and other companies get nothing.
+        self.assertFalse(Notification.objects.filter(user__username='notify_engineer').exists())
+        self.assertFalse(Notification.objects.filter(user__username='notify_other_company_sales').exists())
+
+    def test_user_can_list_and_mark_read_only_own_notifications(self):
+        own = Notification.objects.create(company=self.company, user=self.sales_user, message='For you')
+        other = Notification.objects.create(company=self.company, user=self.other_sales_user, message='Not for you')
+
+        self._login('notify_sales')
+        list_resp = self.client.get('/api/notifications/')
+        self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
+        ids = [n['id'] for n in list_resp.data]
+        self.assertEqual(ids, [own.id])
+
+        mark_resp = self.client.post(f'/api/notifications/{own.id}/mark-read/')
+        self.assertEqual(mark_resp.status_code, status.HTTP_200_OK)
+        own.refresh_from_db()
+        self.assertTrue(own.is_read)
+
+        guess_resp = self.client.post(f'/api/notifications/{other.id}/mark-read/')
+        self.assertEqual(guess_resp.status_code, status.HTTP_404_NOT_FOUND)

@@ -7,15 +7,20 @@ from .models import (
     Customer,
     Inspection,
     Inventory,
+    Invoice,
     JobMove,
     Material,
+    Message,
+    Notification,
     OutsideProcessJob,
+    Payment,
     POLine,
     POReviewNote,
     Part,
     PurchaseOrder,
     Quote,
     Receipt,
+    Return,
     RoutingStep,
     Shipment,
     Supplier,
@@ -156,6 +161,43 @@ class ShipmentAdmin(admin.ModelAdmin):
     list_display = ('shipment_no', 'work_order', 'qty', 'status', 'carrier', 'ship_date', 'eta', 'delivered_date')
     search_fields = ('shipment_no',)
     list_filter = ('status',)
+
+
+class PaymentInline(admin.TabularInline):
+    model = Payment
+    extra = 0
+
+
+@admin.register(Invoice)
+class InvoiceAdmin(admin.ModelAdmin):
+    list_display = ('invoice_no', 'shipment', 'customer', 'amount', 'due_date', 'status')
+    search_fields = ('invoice_no',)
+    list_filter = ('status',)
+    inlines = [PaymentInline]
+
+
+@admin.register(Payment)
+class PaymentAdmin(admin.ModelAdmin):
+    list_display = ('invoice', 'amount', 'paid_at', 'method', 'recorded_by')
+
+
+@admin.register(Message)
+class MessageAdmin(admin.ModelAdmin):
+    list_display = ('customer', 'subject', 'from_customer', 'purchase_order', 'created_at')
+    list_filter = ('from_customer',)
+    search_fields = ('subject', 'body')
+
+
+@admin.register(Return)
+class ReturnAdmin(admin.ModelAdmin):
+    list_display = ('purchase_order', 'qty', 'status', 'created_at')
+    list_filter = ('status',)
+
+
+@admin.register(Notification)
+class NotificationAdmin(admin.ModelAdmin):
+    list_display = ('user', 'message', 'is_read', 'created_at')
+    list_filter = ('is_read',)
 
 
 @admin.register(AuditLog)

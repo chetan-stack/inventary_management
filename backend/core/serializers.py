@@ -5,18 +5,24 @@ from rest_framework import serializers
 from .models import (
     AuditLog,
     BOMItem,
+    Company,
     Customer,
     Inspection,
     Inventory,
+    Invoice,
     JobMove,
     Material,
+    Message,
+    Notification,
     OutsideProcessJob,
+    Payment,
     POLine,
     POReviewNote,
     Part,
     PurchaseOrder,
     Quote,
     Receipt,
+    Return,
     RoutingStep,
     Shipment,
     Supplier,
@@ -242,7 +248,93 @@ class ShipmentSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class PaymentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Payment
+        fields = ['id', 'amount', 'paid_at', 'method', 'recorded_by', 'created_at']
+        read_only_fields = ['recorded_by']
+
+
+class InvoiceSerializer(serializers.ModelSerializer):
+    payments = PaymentSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Invoice
+        fields = '__all__'
+        read_only_fields = ['company', 'customer', 'status']
+
+    def create(self, validated_data):
+        # customer is derived server-side from the shipment's chain, never
+        # taken from the client (it's read-only above) — see milestone spec.
+        shipment = validated_data['shipment']
+        validated_data['customer'] = shipment.work_order.po_line.purchase_order.customer
+        return super().create(validated_data)
+
+
 class AuditLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = AuditLog
         fields = '__all__'
+
+
+class CompanySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Company
+        fields = ['id', 'name', 'address', 'tax_rate', 'currency', 'timezone', 'po_number_prefix']
+
+
+class ReturnSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Return
+        fields = '__all__'
+        read_only_fields = ['company']
+
+
+class NotificationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Notification
+        fields = '__all__'
+        read_only_fields = ['company', 'user', 'message', 'link', 'created_at']
+
+
+# --- Customer portal serializers ---
+
+class PortalPOLineSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = POLine
+        fields = ['drawing_no', 'rev', 'description', 'qty']
+
+
+class PortalPurchaseOrderSerializer(serializers.ModelSerializer):
+    """Stripped-down PO view for the customer portal — excludes internal
+    notes/review_notes and BOM/routing shop-floor detail (spec: customers
+    must not see internal production detail)."""
+    lines = PortalPOLineSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = PurchaseOrder
+        fields = ['id', 'po_number', 'po_date', 'due_date', 'status', 'lines']
+
+
+class PortalShipmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Shipment
+        fields = ['id', 'shipment_no', 'qty', 'carrier', 'ship_date', 'eta', 'delivered_date', 'status']
+
+
+class MessageSerializer(serializers.ModelSerializer):
+    """Portal-side default: company/customer/from_customer are all
+    server-derived (MyMessagesViewSet.perform_create forces them), so a
+    customer can only ever send a message as themselves."""
+    class Meta:
+        model = Message
+        fields = '__all__'
+        read_only_fields = ['company', 'customer', 'from_customer']
+
+
+class InternalMessageSerializer(MessageSerializer):
+    """Staff side (/api/messages/): only company is forced server-side —
+    sales sets customer/purchase_order/from_customer directly (e.g. to
+    reply with from_customer=False)."""
+    class Meta(MessageSerializer.Meta):
+        read_only_fields = ['company']

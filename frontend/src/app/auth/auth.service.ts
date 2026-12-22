@@ -35,6 +35,11 @@ export class AuthService {
       );
   }
 
+  /** Re-fetches /api/me/ and populates currentUser — used on app startup when a token already exists. */
+  loadCurrentUser(): Observable<CurrentUser> {
+    return this.http.get<CurrentUser>(`${environment.apiUrl}/me/`).pipe(tap((user) => this.currentUser.set(user)));
+  }
+
   logout(): void {
     localStorage.removeItem(ACCESS_KEY);
     localStorage.removeItem(REFRESH_KEY);

@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from core.models import Company, Customer, Inspection, Inventory, Material, Part, POLine, PurchaseOrder, Quote, Supplier, SupplierOrder, User, WorkCenter, WorkOrder
+from core.models import Company, Customer, Inspection, Inventory, Material, Message, Part, POLine, PurchaseOrder, Quote, Return, Supplier, SupplierOrder, User, WorkCenter, WorkOrder
 
 
 class Command(BaseCommand):
@@ -70,6 +70,13 @@ class Command(BaseCommand):
             self.stdout.write(f'user {username} ({role}): {"created" if created else "exists"}')
 
         acme = Customer.objects.get(name='Acme Manufacturing', company=company)
+
+        test_customer_user = User.objects.get(username='test_customer')
+        if test_customer_user.customer_id != acme.id:
+            test_customer_user.customer = acme
+            test_customer_user.save()
+        self.stdout.write(f'user test_customer linked to customer {acme.name}')
+
         po, po_created = PurchaseOrder.objects.get_or_create(
             po_number='PO-24101',
             defaults=dict(
@@ -154,5 +161,27 @@ class Command(BaseCommand):
         # 'complete' stage and its seeded inspection is 'pending', so creating one
         # would either violate ShipmentSerializer's validation (final inspection not
         # passed / qty exceeds ready) or require faking an unrealistic shop-floor state.
+
+        # No Invoice seeded either: Invoice.shipment is required and there's no
+        # Shipment above to invoice against (see the note above this one).
+
+        message, msg_created = Message.objects.get_or_create(
+            customer=acme,
+            subject='Status on PO-24101?',
+            defaults=dict(
+                company=company,
+                purchase_order=po,
+                body='Hi, just checking on the progress of our order, any update?',
+                from_customer=True,
+            ),
+        )
+        self.stdout.write(f'message {message.subject!r}: {"created" if msg_created else "exists"}')
+
+        ret, ret_created = Return.objects.get_or_create(
+            purchase_order=po,
+            problem='Valve body out of tolerance on bore diameter',
+            defaults=dict(company=company, qty=2, status='pending'),
+        )
+        self.stdout.write(f'return on {po.po_number}: {"created" if ret_created else "exists"}')
 
         self.stdout.write(self.style.SUCCESS('Demo data seeded.'))

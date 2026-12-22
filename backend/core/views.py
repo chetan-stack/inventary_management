@@ -15,15 +15,20 @@ from .models import (
     Customer,
     Inspection,
     Inventory,
+    Invoice,
     JobMove,
     Material,
+    Message,
+    Notification,
     OutsideProcessJob,
     Part,
     PurchaseOrder,
     Quote,
+    Return,
     Shipment,
     Supplier,
     SupplierOrder,
+    User,
     WorkCenter,
     WorkOrder,
     _stage_distribution,
@@ -31,16 +36,21 @@ from .models import (
 )
 from .permissions import (
     AdminOnlyPermission,
+    CompanySettingsPermission,
     CustomerPermission,
+    CustomerPortalPermission,
     InspectionPermission,
     InventoryPermission,
+    InvoicePermission,
     JobMovePermission,
     MaterialPermission,
+    MessagePermission,
     OutsideProcessJobPermission,
     PartPermission,
     PurchaseOrderPermission,
     QuotePermission,
     ReceiptPermission,
+    ReturnPermission,
     RolePermission,
     ShipmentPermission,
     SupplierOrderPermission,
@@ -50,19 +60,28 @@ from .permissions import (
 )
 from .serializers import (
     AuditLogSerializer,
+    CompanySerializer,
     CustomerSerializer,
     InspectionSerializer,
+    InternalMessageSerializer,
     InventorySerializer,
+    InvoiceSerializer,
     JobMoveSerializer,
     MaterialSerializer,
+    MessageSerializer,
     MeSerializer,
     ConvertQuoteSerializer,
+    NotificationSerializer,
     OutsideProcessJobSerializer,
     PartSerializer,
+    PaymentSerializer,
     POReviewNoteSerializer,
+    PortalPurchaseOrderSerializer,
+    PortalShipmentSerializer,
     PurchaseOrderSerializer,
     QuoteSerializer,
     ReceiptSerializer,
+    ReturnSerializer,
     ShipmentSerializer,
     SupplierOrderSerializer,
     SupplierSerializer,
@@ -71,11 +90,36 @@ from .serializers import (
 )
 
 
+def notify_users(users_queryset, message, link=''):
+    """Bulk-create one Notification per user in `users_queryset`. Not a
+    pub/sub system — just the in-app notification list's write path, reused
+    wherever an event needs to tell a set of users something."""
+    Notification.objects.bulk_create([
+        Notification(company=user.company, user=user, message=message, link=link)
+        for user in users_queryset
+    ])
+
+
 class MeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
         return Response(MeSerializer(request.user).data)
+
+
+class CompanySettingsView(APIView):
+    """One Company per logged-in user to view/edit — a plain APIView, not a
+    ViewSet/router, since there's never a list."""
+    permission_classes = [IsAuthenticated, CompanySettingsPermission]
+
+    def get(self, request):
+        return Response(CompanySerializer(request.user.company).data)
+
+    def patch(self, request):
+        serializer = CompanySerializer(request.user.company, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
 
 
 class CompanyScopedMixin:
@@ -387,6 +431,25 @@ class ShipmentViewSet(viewsets.ModelViewSet):
         return super().get_queryset().filter(work_order__po_line__purchase_order__company=self.request.user.company)
 
 
+class InvoiceViewSet(CompanyScopedMixin, viewsets.ModelViewSet):
+    queryset = Invoice.objects.all().select_related('shipment', 'customer').prefetch_related('payments')
+    serializer_class = InvoiceSerializer
+    permission_classes = [IsAuthenticated, InvoicePermission]
+
+    @action(detail=True, methods=['post'], url_path='payments')
+    def add_payment(self, request, pk=None):
+        invoice = self.get_object()
+        serializer = PaymentSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            payment = serializer.save(invoice=invoice, recorded_by=request.user)
+            total_paid = invoice.payments.aggregate(total=Sum('amount'))['total'] or Decimal('0')
+            if total_paid >= invoice.amount:
+                invoice.status = 'paid'
+                invoice.save()
+        return Response(serializer.data, status=201)
+
+
 class DeliveryProgressView(APIView):
     """Computed report (spec §5): delivered / ready / in_shop / awaiting qty
     per PO, derived from WorkOrder stage distribution + Shipment, nothing
@@ -420,3 +483,115 @@ class DeliveryProgressView(APIView):
                 'awaiting': awaiting,
             })
         return Response({'rows': rows})
+
+
+class MessageViewSet(CompanyScopedMixin, viewsets.ModelViewSet):
+    """Internal/staff side: sales can see and reply to customer messages.
+    Denies the `customer` role via the normal RolePermission base — customers
+    use the separate portal/messages endpoint below instead."""
+    queryset = Message.objects.all().select_related('customer', 'purchase_order')
+    serializer_class = InternalMessageSerializer
+    permission_classes = [IsAuthenticated, MessagePermission]
+
+
+class ReturnViewSet(CompanyScopedMixin, viewsets.ModelViewSet):
+    queryset = Return.objects.all().select_related('purchase_order')
+    serializer_class = ReturnSerializer
+    permission_classes = [IsAuthenticated, ReturnPermission]
+
+
+class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
+    """A notification belongs to a specific user, not scoped by role/company
+    the usual way — just by who it's for. Any authenticated user (including
+    `customer`) can see their own, so this deliberately skips RolePermission
+    (which denies `customer` outright)."""
+    queryset = Notification.objects.all()
+    serializer_class = NotificationSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return super().get_queryset().filter(user=self.request.user)
+
+    @action(detail=True, methods=['post'], url_path='mark-read')
+    def mark_read(self, request, pk=None):
+        notification = self.get_object()
+        notification.is_read = True
+        notification.save()
+        return Response(NotificationSerializer(notification).data)
+
+
+# --- Customer portal views ---
+
+class MyOrdersViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = PurchaseOrder.objects.none()
+    serializer_class = PortalPurchaseOrderSerializer
+    permission_classes = [IsAuthenticated, CustomerPortalPermission]
+
+    def get_queryset(self):
+        return PurchaseOrder.objects.filter(customer=self.request.user.customer).prefetch_related('lines')
+
+
+class MyQuotesViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Quote.objects.none()
+    serializer_class = QuoteSerializer
+    permission_classes = [IsAuthenticated, CustomerPortalPermission]
+
+    def get_queryset(self):
+        return Quote.objects.filter(customer=self.request.user.customer)
+
+    def _decide(self, request, pk, new_status):
+        quote = self.get_object()
+        if quote.status != 'pending':
+            return Response({'detail': 'Only a pending quote can be accepted/rejected.'}, status=400)
+        quote.status = new_status
+        quote.save()
+        return Response(QuoteSerializer(quote).data)
+
+    @action(detail=True, methods=['post'])
+    def accept(self, request, pk=None):
+        return self._decide(request, pk, 'approved')
+
+    @action(detail=True, methods=['post'])
+    def reject(self, request, pk=None):
+        return self._decide(request, pk, 'rejected')
+
+
+class MyShipmentsViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Shipment.objects.none()
+    serializer_class = PortalShipmentSerializer
+    permission_classes = [IsAuthenticated, CustomerPortalPermission]
+
+    def get_queryset(self):
+        return Shipment.objects.filter(work_order__po_line__purchase_order__customer=self.request.user.customer)
+
+
+class MyInvoicesViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Invoice.objects.none()
+    serializer_class = InvoiceSerializer
+    permission_classes = [IsAuthenticated, CustomerPortalPermission]
+
+    def get_queryset(self):
+        return Invoice.objects.filter(customer=self.request.user.customer).prefetch_related('payments')
+
+
+class MyMessagesViewSet(viewsets.ModelViewSet):
+    queryset = Message.objects.none()
+    serializer_class = MessageSerializer
+    permission_classes = [IsAuthenticated, CustomerPortalPermission]
+
+    def get_queryset(self):
+        return Message.objects.filter(customer=self.request.user.customer)
+
+    def perform_create(self, serializer):
+        # A customer can only ever message as themselves — override whatever
+        # the client sends for these three fields.
+        message = serializer.save(
+            customer=self.request.user.customer,
+            company=self.request.user.company,
+            from_customer=True,
+        )
+        # Proof-of-concept wiring for Notification (M12): this one event is
+        # the pattern, not a general event bus — see other events' own
+        # milestones for whether they get the same treatment.
+        sales_users = User.objects.filter(company=message.company, role='sales')
+        notify_users(sales_users, f'New message from {message.customer.name}: {message.subject}')

@@ -84,3 +84,28 @@ class InspectionPermission(RolePermission):
 
 class ShipmentPermission(RolePermission):
     write_roles = ('dispatch',)
+
+
+class InvoicePermission(RolePermission):
+    write_roles = ('accounts',)
+
+
+class MessagePermission(RolePermission):
+    write_roles = ('sales',)
+
+
+class CompanySettingsPermission(RolePermission):
+    write_roles = ()
+
+
+class ReturnPermission(RolePermission):
+    write_roles = ('quality', 'sales')
+
+
+class CustomerPortalPermission(BasePermission):
+    """Portal endpoints: only a customer-portal login (role='customer' with a
+    linked Customer record) may use these. Read-only except the two explicit
+    accept/reject quote actions and creating a new message."""
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(user and user.is_authenticated and user.role == 'customer' and user.customer_id)

@@ -7,6 +7,11 @@ from django.db import models
 class Company(models.Model):
     name = models.CharField(max_length=255)
     created_at = models.DateTimeField(auto_now_add=True)
+    address = models.TextField(blank=True)
+    tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    currency = models.CharField(max_length=10, default='USD')
+    timezone = models.CharField(max_length=50, default='UTC')
+    po_number_prefix = models.CharField(max_length=20, blank=True)
 
     def __str__(self):
         return self.name
@@ -28,6 +33,10 @@ class User(AbstractUser):
     ]
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='operator')
     company = models.ForeignKey(Company, on_delete=models.CASCADE)
+    # Which Customer record a role='customer' portal login represents (null
+    # for staff users). Different from `company`, which is the shop/tenant
+    # the login belongs to either way.
+    customer = models.ForeignKey('Customer', null=True, blank=True, on_delete=models.SET_NULL)
 
     def __str__(self):
         return self.username
@@ -387,6 +396,77 @@ class Shipment(models.Model):
 
     def __str__(self):
         return self.shipment_no
+
+
+class Invoice(models.Model):
+    STATUS_CHOICES = [('pending', 'Pending'), ('paid', 'Paid')]
+    company = models.ForeignKey(Company, on_delete=models.CASCADE)
+    invoice_no = models.CharField(max_length=100, unique=True)
+    shipment = models.ForeignKey(Shipment, on_delete=models.PROTECT, related_name='invoices')
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    due_date = models.DateField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.invoice_no
+
+
+class Payment(models.Model):
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name='payments')
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    paid_at = models.DateField()
+    method = models.CharField(max_length=100, blank=True)
+    recorded_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'{self.invoice.invoice_no} payment {self.amount}'
+
+
+class Return(models.Model):
+    STATUS_CHOICES = [('pending', 'Pending'), ('resolved', 'Resolved')]
+    company = models.ForeignKey(Company, on_delete=models.CASCADE)
+    purchase_order = models.ForeignKey(PurchaseOrder, on_delete=models.PROTECT)
+    qty = models.PositiveIntegerField()
+    problem = models.TextField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f'Return of {self.qty} on {self.purchase_order.po_number}'
+
+
+class Notification(models.Model):
+    company = models.ForeignKey(Company, on_delete=models.CASCADE)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notifications')
+    message = models.CharField(max_length=255)
+    link = models.CharField(max_length=255, blank=True)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.user.username}: {self.message}'
+
+
+class Message(models.Model):
+    company = models.ForeignKey(Company, on_delete=models.CASCADE)
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name='messages')
+    purchase_order = models.ForeignKey(PurchaseOrder, null=True, blank=True, on_delete=models.SET_NULL)
+    subject = models.CharField(max_length=255)
+    body = models.TextField()
+    from_customer = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+
+    def __str__(self):
+        return f'{self.customer.name}: {self.subject}'
 
 
 class AuditLog(models.Model):

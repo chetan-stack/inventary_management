@@ -1,0 +1,51 @@
+test_dispatch, test_accounts, test_customer
+
+Log in at http://localhost:4200 with any of these usernames + password123. As noted, since no per-role permissions exist yet, they'll all have identical access — only the role shown on screen (via /me/) will differ.
+
+
+┌───────────────┬─────────────┬───────────────────┐
+│   Username    │  Password   │       Role        │
+├───────────────┼─────────────┼───────────────────┤
+│ admin         │ admin123    │ Admin (superuser) │
+├───────────────┼─────────────┼───────────────────┤
+│ test_admin    │ password123 │ Admin             │
+├───────────────┼─────────────┼───────────────────┤
+│ test_sales    │ password123 │ Sales             │
+├───────────────┼─────────────┼───────────────────┤
+│ test_engineer │ password123 │ Engineer          │
+├───────────────┼─────────────┼───────────────────┤
+│ test_purchase │ password123 │ Purchase          │
+├───────────────┼─────────────┼───────────────────┤
+│ test_store    │ password123 │ Store             │
+├───────────────┼─────────────┼───────────────────┤
+│ test_planner  │ password123 │ Planner           │
+├───────────────┼─────────────┼───────────────────┤
+│ test_operator │ password123 │ Operator          │
+├───────────────┼─────────────┼───────────────────┤
+│ test_quality  │ password123 │ Quality           │
+├───────────────┼─────────────┼───────────────────┤
+│ test_dispatch │ password123 │ Dispatch          │
+├───────────────┼─────────────┼─────────────
+│ test_accounts │ password123 │ Accounts
+├───────────────┼─────────────┼─────────────
+│ test_customer │ password123 │ Customer
+
+└───────────────┴─────────────┴─────────────
+
+┌───────────────┬─────────────────┬────────────┐
+│   Resource    │      Write      │    Read    │
+├───────────────┼─────────────────┼────────────┤
+│ Customer      │ Admin, Sales    │ all staff  │
+├───────────────┼─────────────────┼────────────┤
+│ Supplier      │ Admin, Purchase │ all staff  │
+├───────────────┼─────────────────┼────────────┤
+│ Material      │ Admin           │ all staff  │
+├───────────────┼─────────────────┼────────────┤
+│ Part          │ Admin, Engineer │ all staff  │
+├───────────────┼─────────────────┼────────────┤
+│ WorkCenter    │ Admin           │ all staff  │
+├───────────────┼─────────────────┼────────────┤
+│ PurchaseOrder │ Admin, Sales    │ all staff  │
+├───────────────┼─────────────────┼────────────┤
+│ AuditLog      │ —               │ Admin only │
+└───────────────┴─────────────────┴────────────┘
