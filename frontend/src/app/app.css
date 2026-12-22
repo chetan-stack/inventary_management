@@ -1,0 +1,76 @@
+header {
+  background: var(--nav);
+  color: #fff;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 4px solid var(--hi);
+}
+
+header b {
+  font: 700 22px 'Barlow Condensed', sans-serif;
+  margin-right: auto;
+}
+
+header .btn {
+  background: transparent;
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+header .btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.wrap {
+  display: flex;
+  align-items: flex-start;
+  min-height: calc(100vh - 47px);
+}
+
+.sidebar {
+  width: 200px;
+  flex-shrink: 0;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar a {
+  display: block;
+  color: var(--ink);
+  text-decoration: none;
+  padding: 10px 12px;
+  border-radius: 4px;
+  border-left: 4px solid transparent;
+}
+
+.sidebar a:hover {
+  background: var(--card);
+}
+
+.sidebar a.active {
+  background: var(--card);
+  font-weight: 600;
+  border-left-color: var(--hi);
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  padding: 16px;
+}
+
+@media (max-width: 700px) {
+  .wrap {
+    display: block;
+  }
+  .sidebar {
+    width: 100%;
+    flex-direction: row;
+    overflow-x: auto;
+  }
+}

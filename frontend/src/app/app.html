@@ -1,0 +1,32 @@
+@if (auth.isAuthenticated()) {
+  <header>
+    <b>Machine Shop</b>
+    <button class="btn" (click)="logout()">Sign out</button>
+  </header>
+  <div class="wrap">
+    <nav class="sidebar">
+      <a routerLink="/dashboard" routerLinkActive="active">Dashboard</a>
+      <a routerLink="/quotes" routerLinkActive="active">Quotes</a>
+      <a routerLink="/purchase-orders" routerLinkActive="active">Purchase Orders</a>
+      <a routerLink="/inventory" routerLinkActive="active">Inventory</a>
+      <a routerLink="/inventory-check" routerLinkActive="active">Inventory Check</a>
+      <a routerLink="/supplier-orders" routerLinkActive="active">Supplier Orders</a>
+      <a routerLink="/shop-floor" routerLinkActive="active">Shop Floor</a>
+      <a routerLink="/work-orders" routerLinkActive="active">Work Orders</a>
+      <a routerLink="/outside-process-jobs" routerLinkActive="active">Outside Processing</a>
+      <a routerLink="/inspections" routerLinkActive="active">Inspections</a>
+      <a routerLink="/shipments" routerLinkActive="active">Shipments</a>
+      <a routerLink="/delivery-progress" routerLinkActive="active">Delivery Progress</a>
+      <a routerLink="/customers" routerLinkActive="active">Customers</a>
+      <a routerLink="/suppliers" routerLinkActive="active">Suppliers</a>
+      <a routerLink="/materials" routerLinkActive="active">Materials</a>
+      <a routerLink="/parts" routerLinkActive="active">Parts</a>
+      <a routerLink="/work-centers" routerLinkActive="active">Work Centers</a>
+    </nav>
+    <main class="content">
+      <router-outlet />
+    </main>
+  </div>
+} @else {
+  <router-outlet />
+}

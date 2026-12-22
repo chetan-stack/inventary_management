@@ -1,0 +1,152 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Machine Shop UI prototype</title>
+<meta name="claude:search" content="Clickable interface prototype for a machine shop job system, with admin, staff and customer views. Browse screens for purchase orders, drawings, inventory, shop floor, quality, shipping and billing using sample data.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9edf0;--card:#fff;--ink:#17242f;--mute:#5b6b78;--line:#cbd4db;--nav:#1d3344;--hi:#f2b705;--ok:#1d7a4c;--bad:#b3362b;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#101a22;--card:#1a2833;--ink:#e8eef2;--mute:#9db0be;--line:#324654;--nav:#0b141b;--ok:#5fca92;--bad:#ff8a7d}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#101a22;--card:#1a2833;--ink:#e8eef2;--mute:#9db0be;--line:#324654;--nav:#0b141b;--ok:#5fca92;--bad:#ff8a7d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
+header{background:var(--nav);color:#fff;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-bottom:4px solid var(--hi)}
+header b{font:700 22px 'Barlow Condensed',sans-serif;margin-right:auto}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:7px 12px}
+button{cursor:pointer}:focus-visible{outline:3px solid var(--hi)}
+header button{background:transparent;color:#fff}header button.on,button.go{background:var(--hi);color:#17242f;border-color:var(--hi);font-weight:600}
+#wrap{display:flex;align-items:flex-start}nav{width:200px;flex:none;padding:10px}
+nav button{display:block;width:100%;text-align:left;border:0;background:none}nav button.on{background:var(--card);font-weight:600;border-left:4px solid var(--hi)}
+main{flex:1;min-width:0;padding:16px}h1{font:700 32px 'Barlow Condensed',sans-serif;margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}.bar h1{margin-right:auto}
+.box{background:var(--card);border:1px solid var(--line);border-radius:4px;overflow-x:auto;margin-bottom:14px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mute);font-weight:600}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.stats,.board{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}.stats div{padding:10px 18px;min-width:130px}.stats strong{display:block;font:700 34px 'Barlow Condensed',sans-serif}
+.col{flex:1;min-width:150px;padding:8px}.job{border-left:4px solid var(--hi);background:var(--bg);padding:8px;margin-top:8px}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;width:min(420px,92vw)}dialog label{display:block;margin:8px 0}dialog input{width:100%}
+#toast{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--nav);color:#fff;padding:10px 16px;border-radius:4px}#toast:empty{display:none}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:14px;align-items:start}.two>*{min-width:0}.pad{padding:12px}.pad h3{margin:0 0 8px}.acts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.flow{display:flex;margin:4px 0 10px}.flow span{padding:4px;text-align:center;color:#fff;min-width:28px;background:#5b6b78}dialog{width:min(640px,94vw)}dialog .f{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 12px}
+@media(max-width:700px){#wrap{display:block}nav{width:100%;display:flex;overflow-x:auto}nav button{width:auto;white-space:nowrap}}
+</style>
+<header><b>Machine Shop</b><span id="roles"></span></header>
+<div id="wrap"><nav></nav><main></main></div>
+<dialog></dialog><div id="toast" role="status"></div>
+<script>
+// name ~ button:fields ~ columns ~ rows (| between cells, ; between rows)
+const D={
+Staff:[
+"Dashboard~New PO:PO number,Customer,Due date~PO|Customer|Due|Stage|Status~PO-24101|Acme Hydraulics|18 Dec|Machining|In production;PO-24102|Northline Pumps|22 Dec|Material|Waiting;PO-24103|Bayview Marine|08 Jan|Review|Pending",
+"Notifications~Add task:Task,Assign to,Due date~Task|Owner|Status~Approve PO-24103|Sales|Pending;Order 304 SS round|Purchase|Pending",
+"Quotes~New quote:Customer,Part,Quantity,Price~Quote|Customer|Value|Status~Q-118|Acme Hydraulics|$4,200|Pending;Q-117|Bayview Marine|$1,850|Approved",
+"Purchase orders~New PO:PO number,Customer,Due date~PO|Customer|Qty|Status~PO-24101|Acme Hydraulics|190|In production;PO-24102|Northline Pumps|60|On hold",
+"Order review~Add note:PO number,Note~PO|Check|Result|Status~PO-24103|Drawing revision|PO says B, master says C|Pending;PO-24103|Price and due date|Match|OK",
+"Parts and drawings~Add drawing:Drawing number,Revision,Material~Drawing|Rev|Part|Status~DWG-1001|C|Valve body|Released;DWG-1002|B|End cap|Pending",
+"Inventory check~~Material|Need|On hand|Status~6061 round 2 in|17.5 ft|40 ft|OK;304 SS round 1.5 in|30 ft|8 ft|Short",
+"Stock~Adjust stock:Material,Quantity,Reason~Material|Heat or lot|Bin|Qty~6061 round 2 in|HT-77421|R4|40 ft;A36 plate|HT-6630|P2|6 sheets",
+"Material ordering~New order:Supplier,Material,Quantity,ETA~Order|Supplier|Material|Status~SO-5521|Metro Metals|6061 round|In transit;SO-5522|Steel Supply|304 plate|Ordered",
+"Outside processing~Send out:Vendor,Job,Process,Return date~Job|Vendor|Process|Status~DWG-1001|BrightCoat|Anodize|Pending",
+"Schedule~Schedule job:Job,Machine,Date,Priority~Job|Machine|Date|Status~DWG-1001|CNC Mill 1|23 Dec|Ready;DWG-1002|CNC Lathe 2|24 Dec|Waiting",
+"Shop floor~~~",
+"Operator view~Report scrap:Job,Quantity,Reason~Job|Operation|Done|Status~DWG-1001|Mill ports|30 of 50|Ready;DWG-1002|Turn OD|0 of 100|Waiting",
+"Quality~New inspection:Job,Type,Measured value,Result~Job|Type|Qty|Status~DWG-1001|Final|30|Pending;DWG-1003|First article|1|Passed",
+"Shipping~New shipment:PO,Quantity,Carrier~Shipment|PO|Qty|Status~SHP-801|PO-24101|30|Ready;SHP-803|PO-24103|12|In transit",
+"Invoices~New invoice:Shipment,Amount,Due date~Invoice|Customer|Amount|Status~INV-310|Acme Hydraulics|$2,400|Pending;INV-309|Bayview Marine|$980|Paid",
+"Returns~Log return:PO,Quantity,Problem~Return|PO|Problem|Status~RMA-12|PO-24103|Burr on bore|Pending",
+"My profile~Change password:Current password,New password~Setting|Value~Email alerts|On;Role|Office"],
+Admin:[
+"Admin home~~Item|Count|Status~Users waiting for access|2|Pending;Purchases to approve|1|Pending;Failed imports|0|OK",
+"Users and roles~Add user:Name,Email,Role~Name|Role|Status~Priya|Purchase|Active;Sam|Operator|Active;Lee|Quality|On hold",
+"Company settings~Edit setting:Setting,Value~Setting|Value~Currency|CAD;Tax|13%;PO format|PO-#####;Time zone|Toronto",
+"Master data~Add record:Type (customer / supplier / part / machine),Name~Type|Name|Status~Customer|Acme Hydraulics|Active;Supplier|Metro Metals|Active;Machine|CNC Mill 1|Active",
+"Workflow settings~Add rule:Rule,Limit,Approver~Rule|Value|Status~Purchase approval|Over $2,000|Active;Scrap reasons|6 reasons|Active",
+"Templates~New template:Name,Type~Template|Type|Status~Packing slip|PDF|Active;Invoice|PDF|Active",
+"Import and export~Import file:File name,Record type~File|Records|Status~parts.xlsx|240|Passed;stock.xlsx|85|Pending",
+"Audit log~~When|User|Change~22 Dec 10:14|Priya|SO-5522 created;22 Dec 09:02|Lee|DWG-1003 passed",
+"Reports~New report:Report name,From,To~Measure|This month|Status~On-time delivery|92%|OK;Scrap rate|3.1%|OK;CNC load|108%|Over"],
+Customer:[
+"My dashboard~~PO|Due|Progress|Status~PO-24101|18 Dec|55 of 190|In production",
+"Request a quote~New request:Part name,Quantity,Needed by,Drawing file~Request|Part|Status~RFQ-41|Manifold|Pending",
+"My quotes~~Quote|Value|Status~Q-118|$4,200|Pending",
+"Submit PO~Upload PO:PO number,PDF file,Notes~PO|Sent|Status~PO-24101|28 Nov|Approved",
+"Order tracking~~Line|Part|Stage|Status~1|Valve body|Inspection|In production;2|End cap|Machining|In production",
+"Drawing approvals~~Drawing|Rev|Status~DWG-1002|B|Pending",
+"Shipments and documents~~Shipment|Documents|Status~SHP-801|Packing slip, certificate|Ready",
+"My invoices~~Invoice|Amount|Status~INV-310|$2,400|Pending",
+"Messages and returns~New message:PO,Message~Subject|PO|Status~Delivery date|PO-24101|Pending"]};
+const next={Pending:"Approved",Short:"Ordered",Ordered:"Received","In transit":"Received",Ready:"Completed",Waiting:"Ready","On hold":"Active",Active:"Disabled"};
+const stages=["Material","Ready","Machining","Fabrication","Inspection","Complete"];
+let jobs=[["Valve body × 20",4],["End cap × 40",0],["Flange × 30",1],["Bracket × 15",3],["Housing × 8",2]];
+let role="Staff",i=0,q="",signed=true;
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const screens={};for(const r in D)screens[r]=D[r].map(s=>{const[n,a,c,rows]=s.split("~");return{n,a,c:c?c.split("|"):[],rows:rows?rows.split(";").map(x=>x.split("|")):[]}});
+function toast(t){$("#toast").textContent=t;setTimeout(()=>$("#toast").textContent="",2200)}
+function ask(title,fields,done){const d=$("dialog");d.innerHTML=`<form method="dialog"><h2>${title}</h2>${fields.map(f=>`<label>${f}<input ${/password/.test(f)?'type="password"':''} required></label>`).join("")}<button class="go">Save</button> <button value="x" formnovalidate>Cancel</button></form>`;d.returnValue="";d.onclose=()=>{if(d.returnValue!=="x"&&d.returnValue!==undefined&&d.dataset.sent){done([...d.querySelectorAll("input")].map(e=>e.value))}};d.dataset.sent="";d.querySelector("form").onsubmit=e=>{if(e.submitter.value!=="x")d.dataset.sent=1};d.showModal()}
+function draw(){
+$("#roles").innerHTML=Object.keys(D).map(r=>`<button class="${r==role?'on':''}" data-role="${r}">${r}</button>`).join(" ")+` <button data-out>${signed?"Sign out":"Sign in"}</button>`;
+if(!signed){$("nav").innerHTML="";$("main").innerHTML=`<h1>${role} sign in</h1><p><input placeholder="Email" aria-label="Email"> <input type="password" placeholder="Password" aria-label="Password"> <button class="go" data-out>Sign in</button></p><button data-reset>Reset password</button>`;return}
+const list=screens[role],s=list[i];
+$("nav").innerHTML=list.map((x,k)=>`<button class="${k==i?'on':''}" data-nav="${k}">${x.n}</button>`).join("");
+if(role=="Staff"&&V[s.n]){$("main").innerHTML=V[s.n]();return}
+let h=`<div class="bar"><h1>${s.n}</h1><input id="q" placeholder="Search this screen" aria-label="Search" value="${esc(q)}">${s.a?`<button class="go" data-add>${s.a.split(":")[0]}</button>`:""}</div>`;
+if(/ashboard|Admin home/.test(s.n))h+=`<div class="stats">${(role=="Customer"?[["Open orders",1],["Waiting for you",2],["Ready to ship",30]]:role=="Admin"?[["Users",11],["Approvals",3],["Errors",0]]:[["Open POs",3],["Short materials",2],["Ready to ship",55]]).map(x=>`<div class="box">${x[0]}<strong>${x[1]}</strong></div>`).join("")}</div>`;
+if(s.n=="Shop floor")h+=`<div class="board">${stages.map((t,k)=>`<div class="col box"><b>${t}</b>${jobs.map((j,n)=>j[1]==k&&j[0].toLowerCase().includes(q)?`<div class="job">${j[0]}<br>${k<5?`<button data-move="${n}">Move to ${stages[k+1]}</button>`:""}</div>`:"").join("")}</div>`).join("")}</div>`;
+else{const rows=s.rows.map((r,k)=>[r,k]).filter(([r])=>r.join(" ").toLowerCase().includes(q));
+h+=`<div class="box"><table><tr>${s.c.map(c=>`<th>${c}</th>`).join("")}<th></th></tr>${rows.map(([r,k])=>{const st=s.c.at(-1)=="Status"?r.at(-1):"";let nx=next[st];if(role=="Customer"&&!/quotes|approvals/.test(s.n))nx=0;return`<tr>${r.map(v=>`<td class="${/^(Short|Over|On hold)$/.test(v)?'bad':/^(OK|Passed|Approved|Paid|Released)$/.test(v)?'ok':''}">${esc(v)}</td>`).join("")}<td>${nx?`<button data-step="${k}">Mark ${nx.toLowerCase()}</button>`:""}</td></tr>`}).join("")||`<tr><td colspan="9">Nothing matches. Clear the search to see all records.</td></tr>`}</table></div>`}
+$("main").innerHTML=h}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.closest("dialog"))return;const d=b.dataset,s=screens[role][i];
+if(d.role){role=d.role;i=0;q=""}else if("out"in d)signed=!signed;else if("reset"in d)return toast("Reset link sent");else if(d.nav){i=+d.nav;q=""}
+else if(d.move){jobs[d.move][1]++;toast("Job moved")}
+else if(d.step){const r=s.rows[d.step];r[r.length-1]=next[r.at(-1)];toast("Status updated")}
+else if("add"in d){const[t,f]=s.a.split(":");return ask(t,f.split(","),v=>{const row=s.c.map((c,k)=>v[k]||"-");if(s.c.at(-1)=="Status")row[row.length-1]="Pending";s.rows.unshift(row);draw();toast("Saved")})}
+draw()});
+document.addEventListener("input",e=>{if(e.target.id!="q")return;q=e.target.value.toLowerCase();draw();const n=$("#q");n.focus();n.setSelectionRange(q.length,q.length)});
+const R=t=>t.split(";").map(r=>r.split("|"));
+const T=(h,rows)=>`<div class="box"><table><tr>${h.split("|").map(c=>`<th>${c}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(v=>`<td class="${/ORDER NOW|At Risk|Waiting Material|Short/.test(v)?'bad':/^(OK|On Track|Running|Ready to Ship|Received)$/.test(v)?'ok':''}">${v}</td>`).join("")}</tr>`).join("")}</table></div>`;
+const C=(t,b)=>`<section class="box pad"><h3>${t}</h3>${b}</section>`;
+const B=(k,t,go)=>`<button class="${go?'go':''}" data-pop="${k}">${t}</button>`;
+const G=(n,t)=>`<button data-go="${n}">${t}</button>`;
+const H=(t,b="")=>`<div class="bar"><h1>${t}</h1>${b}</div>`;
+const A=(...b)=>`<div class="acts">${b.join("")}</div>`;
+const S=a=>`<div class="stats">${a.map(x=>`<div class="box">${x[0]}<strong>${x[1]}</strong></div>`).join("")}</div>`;
+const F=t=>`<div class="f">${t.split("|").map(x=>{const[l,v=""]=x.split("=");return`<label>${l}<input value="${v}"></label>`}).join("")}</div>`;
+const bar=(t,a)=>`<b>${t}</b><div class="flow">${a.map(([n,c,l])=>`<span style="flex:${n};background:${c}" title="${l}">${n}</span>`).join("")}</div><small>${a.map(x=>x[2]+" ("+x[0]+")").join(", ")}</small><br>`;
+const Y="#a86400",U="#2563c9",Gn="#1d7a4c",Te="#11706b";
+const po=R("PO-24101|Acme Hydraulics|2026-11-20|2026-12-18|3|190|ON ORDER|29%|In Production;PO-24102|Northline Pumps|2026-11-25|2026-12-22|2|60|ORDER NOW|0%|Waiting Material;PO-24103|Bayview Marine|2026-12-01|2027-01-08|2|30|ORDER NOW|40%|Partial Hold");
+const dw=R("DWG-1001|C|Valve Body|PO-24101|50|6061-T6 Round 2.0\"|0.35 ft|Saw > CNC Mill > Inspect;DWG-1002|B|End Cap|PO-24101|100|6061-T6 Round 1.5\"|0.20 ft|Saw > CNC Lathe > Inspect;DWG-1003|A|Mounting Bracket|PO-24101|40|A36 Plate 1/4\"|0.25 sheet|Cut > Bend > Weld > Inspect;DWG-2001|D|Pump Shaft|PO-24102|30|304 SS Round 1.0\"|1.00 ft|Saw > CNC Lathe > Grind;DWG-2002|B|Flange|PO-24102|30|304 SS Plate 3/8\"|0.33 sheet|Waterjet > CNC Mill > Deburr;DWG-3001|A|Bearing Housing|PO-24103|20|1018 Round 3.0\"|0.50 ft|Saw > CNC Lathe > CNC Mill;DWG-3002|C|Base Frame|PO-24103|10|A36 Tube 2x2x1/8\"|12.0 ft|Cut > Fit > Weld > Paint");
+const inv=R("PO-24101|DWG-1001|Raw Material|6061-T6 Round 2.0\"|17.5 ft|40 ft|-|-|0|OK;PO-24101|DWG-1001|Purchased Comp.|O-Ring Viton #214|50 pcs|120 pcs|-|-|0|OK;PO-24101|DWG-1002|Raw Material|6061-T6 Round 1.5\"|20 ft|12 ft|10 ft|12-09|0|ON ORDER;PO-24101|DWG-1003|Raw Material|A36 Plate 1/4\"|10 sh|10 sh|-|-|0|OK;PO-24102|DWG-2001|Raw Material|304 SS Round 1.0\"|30 ft|8 ft|0|-|22 ft|ORDER NOW;PO-24102|DWG-2002|Raw Material|304 SS Plate 3/8\"|10 sh|4 sh|6 sh|12-12|0|ON ORDER;PO-24103|DWG-3001|Raw Material|1018 Round 3.0\"|10 ft|10 ft|-|-|0|OK;PO-24103|DWG-3001|Purchased Comp.|Bearing 6208-2RS|40 pcs|24 pcs|20 pcs|12-14|0|ON ORDER;PO-24103|DWG-3002|Raw Material|A36 Tube 2x2x1/8\"|120 ft|60 ft|0|-|60 ft|ORDER NOW");
+const so=R("SO-5521|Metro Metals Supply|6061-T6 Round 1.5\"|10 ft|PO-24101 / DWG-1002|2026-12-03|2026-12-09|In Transit;SO-5522|Steel & Stainless Co.|304 SS Plate 3/8\"|6 sheets|PO-24102 / DWG-2002|2026-12-04|2026-12-12|Ordered;SO-5523|Bearing Direct|Bearing 6208-2RS|20 pcs|PO-24103 / DWG-3001|2026-12-05|2026-12-14|Ordered");
+const sh=R("SHP-801|PO-24101|DWG-1001|Valve Body|30|Ready to Ship|Local Freight|-|2026-12-08|Packing slip, CoC;SHP-802|PO-24101|DWG-1003|Mounting Bracket|25|Ready to Ship|Local Freight|-|2026-12-08|Packing slip, CoC;SHP-803|PO-24103|DWG-3001|Bearing Housing|12|In Transit|Local Freight|2026-12-05|2026-12-08|Packing slip, CoC");
+const stg=["Material Ordered","Inventory (Ready)","Machining","Fabrication","Complete - To Deliver"];
+const cards=R("1002|End Cap|40|0;2001|Pump Shaft|30|0;2002|Flange|30|0;3002|Base Frame|10|0;1001|Valve Body|10|1;1001|Valve Body|10|2;1002|End Cap|60|2;3001|Bearing Housing|8|2;1003|Mounting Bracket|15|3;1001|Valve Body|30|4;1003|Mounting Bracket|25|4");
+const V={
+"Dashboard":()=>H("Dashboard")+S([["Open Purchase Orders",3],["Material Lines To Order",2],["Pieces In Shop",103],["Pieces Ready To Deliver",55]])+T("PO Number|Customer|Due Date|Drawings|Inventory|Shop Progress|Delivery|Status",po.slice(0,3).map((r,k)=>[r[0],r[1],r[3],r[4],r[6],r[7],["55 ready to ship","Not started","12 in transit"][k],r[8]]))+`<div class="two">`+C("Pieces by stage (280 pcs)",bar("All open POs",[[110,Y,"Material Ordered"],[10,"#5b6b78","Inventory"],[78,U,"Machining"],[15,"#7a3fc0","Fabrication"],[55,Gn,"Ready"],[12,Te,"Delivered"]]))+C("Alerts","DWG-2001 short 22 ft<br>DWG-3002 short 60 ft<br>SO-5521 arrives 2026-12-09<br>55 pcs ready to ship on PO-24101"+A(G("Inventory check","Open Inventory_Check"),G("Material ordering","Open Material_Ordering")))+`</div>`,
+"Purchase orders":()=>H("Purchase_Orders",B("A","+ New PO",1)+B("B","Import PO (PDF)"))+T("PO Number|Customer|PO Date|Due Date|Drawings|Total Qty|Inventory|Shop Progress|Status",po)+C("PO-24101, Acme Hydraulics: line items",T("Line|Drawing No|Rev|Description|Qty|Material|Material Status|Shop Stage|Done",R("1|DWG-1001|C|Valve Body|50|6061-T6 Round 2.0|OK|Queue 10 / Mach 10|30 / 50;2|DWG-1002|B|End Cap|100|6061-T6 Round 1.5|ON ORDER|Waiting 40 / Mach 60|0 / 100;3|DWG-1003|A|Mounting Bracket|40|A36 Plate 1/4|OK|Fab 15|25 / 40"))+"Attachments: PO-24101.pdf and drawing PDFs. Partial shipments and certificates of conformance required."+A(G("Inventory check","Run Inventory_Check"),G("Material ordering","Send to Material_Ordering"),G("Shop floor","Open Shop_Floor_Tracking"),G("Shipping","Open Delivery_Shipping")))+C("PO-24101 lifecycle","✔ PO Received, ✔ Drawings Loaded, ✔ Inventory Checked, ✔ Material Ordered, ● In Production, ○ Delivered (due 2026-12-18)"),
+"Parts and drawings":()=>H("Parts_and_Drawings",B("C","+ Add Drawing",1)+B("D","Upload Drawing PDF"))+T("Drawing No|Rev|Description|PO|Qty|Material|Per Piece|Process Route",dw)+`<div class="two">`+C("Bill of Materials: DWG-1001 (per piece)",T("Item|Type|Description|Qty/pc|UoM",R("1|Raw Material|6061-T6 Round 2.0|0.35|ft;2|Purchased Component|O-Ring Viton #214|1|pc;3|Outside Process|Clear Anodize|1|pc")))+C("Routing: DWG-1001",T("Step|Work Center|Operation|Hours/pc",R("10|Saw 1|Cut bar to length|0.05;20|CNC Mill 1|Machine ports and bores|0.40;30|Inspection|First article + final check|0.10"))+A(B("L","Create Work Orders",1),G("Inventory check","Run Inventory Check")))+`</div>`,
+"Inventory check":()=>H("Inventory_Check",B("E","Run Check Again",1))+S([["OK (in stock)",4],["ON ORDER (covered)",3],["ORDER NOW (short)",2]])+T("PO|Drawing|Type|Item|Required|On Hand|On Order|ETA|Short|Status",inv)+C("Rules and actions","Short = Required − On Hand − On Order"+A(B("M","Create Supplier Orders for 2 shortages",1),G("Material ordering","Open Material_Ordering"))),
+"Material ordering":()=>H("Material_Ordering")+C("Open supplier orders",T("Order No|Supplier|Item|Qty|Linked PO / DWG|Order Date|ETA|Status",so))+C("Suggested orders",T("PO|Drawing|Item|Qty to Order|Preferred Supplier|Lead Time|Action",[["PO-24102","DWG-2001","304 SS Round 1.0","22 ft","Steel & Stainless Co.","5 days",B("F","Create Order")],["PO-24103","DWG-3002","A36 Tube 2x2","60 ft","Metro Metals Supply","3 days",B("F2","Create Order")]]))+C("Receive material",F("Supplier Order No=SO-5521|Qty Received=10 ft|Heat / Lot No=HT-77421|Storage Bin=RACK-B3|Cert Attached=Mill cert SO-5521.pdf")+A(B("G","Confirm Receipt",1))),
+"Shop floor":()=>H("Shop_Floor_Tracking")+`<div class="board">${stg.map((t,k)=>`<div class="col box"><b>${t}</b>${cards.filter(c=>+c[3]==k&&c[2]>0).map(c=>`<div class="job">DWG-${c[0]}<br>${c[1]} × ${c[2]}</div>`).join("")}</div>`).join("")}</div>`+`<div class="two">`+C("Move pieces",F("PO / Drawing=PO-24101 / DWG-1001|Qty=10|From=Inventory|To=Machining|Work Center=CNC Mill 1|Operator=OP-03")+A(B("H","Move Pieces",1)))+C("Work center load",T("Work Center|Open Jobs|Hours Left|Status",R("CNC Mill 1|1|9 h|Running;CNC Lathe 2|2|21 h|Busy;Weld Bay 1|1|6 h|Running;Saw 1|0|0 h|Idle")))+`</div>`,
+"Shipping":()=>H("Delivery_Shipping",B("I","+ New Shipment",1))+T("Shipment|PO|Drawing|Description|Qty|Status|Carrier|Ship Date|ETA / Delivered|Documents",sh)+`<div class="two">`+C("Delivery progress by PO",bar("PO-24101 (190)",[[55,Gn,"Ready"],[95,U,"In shop"],[40,Y,"Awaiting"]])+bar("PO-24102 (60)",[[60,Y,"Awaiting"]])+bar("PO-24103 (30)",[[12,Te,"Delivered"],[8,U,"In shop"],[10,Y,"Awaiting"]]))+C("Packing slip: SHP-801","Ship to: Acme Hydraulics, 120 Industrial Rd"+T("Drawing|Description|Rev|Qty|Box",R("DWG-1001|Valve Body|C|30|1 of 2"))+"Inspection passed, certificate attached"+A(B("J","Print Packing Slip"),B("K","Mark Shipped",1)))+`</div>`+C("Upcoming delivery dates",T("PO|Customer|Due Date|Days Left|Delivered|Ready|In Process|Risk",R("PO-24101|Acme Hydraulics|2026-12-18|12|0|55|135|On Track;PO-24102|Northline Pumps|2026-12-22|16|0|0|60|At Risk;PO-24103|Bayview Marine|2027-01-08|33|12|0|18|Watch")))};
+const sup=(n,s,it,q,l)=>`Order No=${n}|Supplier=${s}|Item=${it}|Qty=${q}|Linked PO / DWG=${l}|Order Date=2026-12-06|ETA=2026-12-11|Note=Add scrap allowance`;
+// popup: title, fields, extra table [head, rows], save label, effect
+const P={
+A:["New Purchase Order","PO Number=PO-24104|Customer|PO Date=2026-12-06|Due Date|Partial Shipments=Allowed|Cert Required=Yes|Drawing No|Rev|Qty",0,"Save PO",v=>po.push([v[0],v[1],v[2],v[3],"1",v[8]||"0","-","0%","New"])],
+B:["Import PO (PDF)","PO Number=PO-24104|Customer=(read from PDF)|Due Date=(read from PDF)",["Line|Drawing No|Rev|Qty|Check","1|(read from PDF)|-|-|Needs review"],"Confirm Import"],
+C:["Add Drawing","Drawing No=DWG-4001|Rev=A|Description|PO Number=PO-24104|Qty=0|Material|Qty per Piece=0.00 ft|Process Route=Saw > CNC > Inspect",0,"Save Drawing",v=>dw.push([v[0],v[1],v[2],v[3],v[4],v[5],v[6],v[7]])],
+D:["Upload Drawing PDF","Drawing No=DWG-1001|Rev=C|File=DWG-1001_RevC.pdf|Replace Old File=Keep history",0,"Upload"],
+L:["Create Work Orders","PO / Drawing=PO-24101 / DWG-1001|Due Date=2026-12-18",["Step|Work Center|Operation|Hours","10|Saw 1|Cut bar|2.5;20|CNC Mill 1|Ports and bores|20.0;30|Inspection|Final check|5.0"],"Create Work Orders"],
+E:["Inventory Check Complete","",["Status|Lines|Change","OK|4|No change;ON ORDER|3|No change;ORDER NOW|2|No change"],"Done"],
+M:["Create Supplier Orders (2)","",["Order|Supplier|Item|Qty|ETA","SO-5524|Steel & Stainless Co.|304 SS Round|22 ft|12-11;SO-5525|Metro Metals Supply|A36 Tube|60 ft|12-09"],"Create 2 Orders",()=>so.push(...R("SO-5524|Steel & Stainless Co.|304 SS Round 1.0|22 ft|PO-24102 / DWG-2001|2026-12-06|2026-12-11|Ordered;SO-5525|Metro Metals Supply|A36 Tube 2x2|60 ft|PO-24103 / DWG-3002|2026-12-06|2026-12-09|Ordered"))],
+F:["Create Supplier Order",sup("SO-5524","Steel & Stainless Co.","304 SS Round 1.0","22 ft","PO-24102 / DWG-2001"),0,"Place Order",v=>so.push([...v.slice(0,7),"Ordered"])],
+F2:["Create Supplier Order",sup("SO-5525","Metro Metals Supply","A36 Tube 2x2","60 ft","PO-24103 / DWG-3002"),0,"Place Order",v=>so.push([...v.slice(0,7),"Ordered"])],
+G:["Material Received","",["Field|Before|After","On Hand|12 ft|22 ft;On Order|10 ft|0;DWG-1002|ON ORDER|OK"],"Confirm Receipt",()=>{so[0][7]="Received";inv[2].splice(5,5,"22 ft","0","-","0","OK")}],
+H:["Confirm Move","Qty=10",["Stage|Before|After","Inventory|10|0;Machining|10|20 (Valve Body)"],"Confirm Move",v=>{const q=Math.min(+v[0]||0,cards[4][2]);cards[4][2]-=q;cards[5][2]=+cards[5][2]+q}],
+I:["New Shipment","Shipment No=SHP-804|PO Number|Drawing|Qty=0|Carrier=Local Freight|Ship Date|Packing Slip=Yes|Cert of Conformance=Yes",0,"Create Shipment",v=>sh.push([v[0],v[1],v[2],"-",v[3],"Ready to Ship",v[4],v[5]||"-","-","Packing slip, CoC"])],
+J:["Packing Slip SHP-801","PO Number=PO-24101|Ship Date=2026-12-08",["Drawing|Description|Rev|Qty|Box","DWG-1001|Valve Body|C|30|1 of 2"],"Close"],
+K:["Mark SHP-801 as Shipped?","Carrier=Local Freight|Ship Date=2026-12-06",["PO-24101|Before|After","Ready|55|25;In Transit|0|30;Delivered|0|0"],"Confirm Shipped",v=>{sh[0][5]="In Transit";sh[0][7]=v[1]}]};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-go],[data-pop]");if(!b)return;
+if(b.dataset.go){i=screens.Staff.findIndex(x=>x.n==b.dataset.go);draw();return scrollTo(0,0)}
+const[t,f,x,ok,fx]=P[b.dataset.pop],d=$("dialog");
+d.innerHTML=`<h2>${t}</h2>${f?F(f):""}${x?T(x[0],R(x[1])):""}<button class="go" id="ok">${ok}</button> <button id="no">Cancel</button>`;d.onclose=null;
+$("#no").onclick=()=>d.close();$("#ok").onclick=()=>{const v=[...d.querySelectorAll("input")].map(n=>esc(n.value));d.close();if(fx)fx(v);draw();toast(ok+": done")};d.showModal()});
+draw();
+</script>
