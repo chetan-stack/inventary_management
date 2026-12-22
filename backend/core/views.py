@@ -1,8 +1,11 @@
+import re
 from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
+from pypdf import PdfReader
+from pypdf.errors import PyPdfError
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
@@ -172,6 +175,50 @@ class PurchaseOrderViewSet(CompanyScopedMixin, viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.save(purchase_order=po)
         return Response(serializer.data, status=201)
+
+
+def _guess_po_number(text):
+    """Best-effort regex guess at a PO number in raw extracted PDF text — for
+    a human to review/correct before submitting through the real
+    POST /api/purchase-orders/ flow, not a guaranteed-accurate parse.
+
+    Tries a labeled form first ("PO Number: PO-9999", "PO #: 9999") so the
+    label word itself ("Number"/"No"/"#") is never mistaken for the value;
+    falls back to a bare "PO-<code>" pattern anywhere in the text."""
+    match = re.search(r'PO\s*(?:Number|No\.?|#)?\s*[:#-]\s*([A-Z0-9][A-Z0-9-]*)', text, re.IGNORECASE)
+    if match:
+        return match.group(1)
+    match = re.search(r'\bPO-[A-Z0-9]+\b', text, re.IGNORECASE)
+    return match.group(0) if match else None
+
+
+def _guess_due_date(text):
+    """Best-effort guess at a due date in raw extracted PDF text (ISO or
+    slash-separated), same caveats as `_guess_po_number`."""
+    match = re.search(r'\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4}', text)
+    return match.group(0) if match else None
+
+
+class POImportParseView(APIView):
+    """One-shot best-effort PDF text/field extraction for a human to review
+    before creating the PO through the existing POST /api/purchase-orders/
+    endpoint — this view never persists anything itself."""
+    permission_classes = [IsAuthenticated, PurchaseOrderPermission]
+
+    def post(self, request):
+        file = request.FILES.get('file')
+        if not file:
+            return Response({'detail': 'No file uploaded.'}, status=400)
+        try:
+            reader = PdfReader(file)
+            raw_text = '\n'.join(page.extract_text() or '' for page in reader.pages)
+        except PyPdfError:
+            return Response({'detail': 'Could not read file as PDF.'}, status=400)
+        guessed = {
+            'po_number': _guess_po_number(raw_text),
+            'due_date': _guess_due_date(raw_text),
+        }
+        return Response({'raw_text': raw_text, 'guessed': guessed})
 
 
 class QuoteViewSet(CompanyScopedMixin, viewsets.ModelViewSet):
@@ -418,6 +465,58 @@ class ShopFloorBoardView(APIView):
             for entry in load_by_wc.values()
         ]
         return Response({'stages': stages, 'work_center_load': work_center_load})
+
+
+def _open_job_counts(company):
+    """work_center_id -> count of currently-open WorkOrders (same
+    "complete qty < po_line qty" definition of open as
+    ShopFloorBoardView.work_center_load) for the whole company. Shared so
+    ScheduleSuggestionsView's load-balancing uses the same notion of "open"
+    rather than redefining it."""
+    counts = {}
+    work_orders = (
+        WorkOrder.objects.filter(work_center__isnull=False, po_line__purchase_order__company=company)
+        .select_related('po_line')
+        .prefetch_related('moves')
+    )
+    for wo in work_orders:
+        if _stage_distribution(wo)['complete'] < wo.po_line.qty:
+            counts[wo.work_center_id] = counts.get(wo.work_center_id, 0) + 1
+    return counts
+
+
+class ScheduleSuggestionsView(APIView):
+    """Read-only scheduling helper (spec M13): for every WorkOrder with no
+    work_center yet, suggest the least-loaded work center among the ones its
+    po_line's routing steps reference, starting today.
+    # ponytail: naive "least-loaded-now + today" heuristic, not a real
+    # finite-capacity backward scheduler from due_date — upgrade to one if
+    # due-date risk needs to drive the suggestion."""
+    permission_classes = [IsAuthenticated, RolePermission]
+
+    def get(self, request):
+        company = request.user.company
+        open_counts = _open_job_counts(company)
+        work_orders = (
+            WorkOrder.objects.filter(work_center__isnull=True, po_line__purchase_order__company=company)
+            .select_related('po_line', 'po_line__purchase_order')
+            .prefetch_related('po_line__routing_steps__work_center')
+        )
+        suggestions = []
+        for wo in work_orders:
+            candidates = {step.work_center for step in wo.po_line.routing_steps.all()}
+            if not candidates:
+                continue
+            best = min(candidates, key=lambda wc: (open_counts.get(wc.id, 0), wc.id))
+            suggestions.append({
+                'work_order_id': wo.id,
+                'po_number': wo.po_line.purchase_order.po_number,
+                'drawing_no': wo.po_line.drawing_no,
+                'suggested_work_center_id': best.id,
+                'suggested_work_center_name': best.name,
+                'suggested_date': str(timezone.localdate()),
+            })
+        return Response({'suggestions': suggestions})
 
 
 class ShipmentViewSet(viewsets.ModelViewSet):

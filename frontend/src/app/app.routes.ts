@@ -14,6 +14,7 @@ import { PartsComponent } from './pages/parts.component';
 import { WorkCentersComponent } from './pages/work-centers.component';
 import { ShopFloorComponent } from './pages/shop-floor.component';
 import { WorkOrdersComponent } from './pages/work-orders.component';
+import { ScheduleSuggestionsComponent } from './pages/schedule-suggestions.component';
 import { OutsideProcessJobsComponent } from './pages/outside-process-jobs.component';
 import { InspectionsComponent } from './pages/inspections.component';
 import { ShipmentsComponent } from './pages/shipments.component';
@@ -40,6 +41,7 @@ export const routes: Routes = [
   { path: 'supplier-orders', component: SupplierOrdersComponent, canActivate: [authGuard] },
   { path: 'shop-floor', component: ShopFloorComponent, canActivate: [authGuard] },
   { path: 'work-orders', component: WorkOrdersComponent, canActivate: [authGuard] },
+  { path: 'schedule-suggestions', component: ScheduleSuggestionsComponent, canActivate: [authGuard] },
   { path: 'outside-process-jobs', component: OutsideProcessJobsComponent, canActivate: [authGuard] },
   { path: 'inspections', component: InspectionsComponent, canActivate: [authGuard] },
   { path: 'shipments', component: ShipmentsComponent, canActivate: [authGuard] },

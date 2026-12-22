@@ -95,6 +95,9 @@ const BOM_ITEM_TYPE_OPTIONS: { value: BOMItem['item_type']; label: string }[] = 
   imports: [EntityTableComponent, ReactiveFormsModule],
   template: `
     <h1>Purchase Orders</h1>
+    <div class="table-toolbar">
+      <button type="button" class="btn" (click)="onImportClick()">Import PO (PDF)</button>
+    </div>
     <app-entity-table
       [columns]="columns"
       [rows]="displayRows()"
@@ -103,10 +106,31 @@ const BOM_ITEM_TYPE_OPTIONS: { value: BOMItem['item_type']; label: string }[] = 
       (delete)="onDelete($event)"
     />
 
+    @if (showImportModal()) {
+      <div class="modal-backdrop">
+        <div class="card form-card">
+          <h2>Import PO (PDF)</h2>
+          <label>
+            PDF File
+            <input type="file" accept="application/pdf" (change)="onImportFileSelected($event)" />
+          </label>
+          @if (importError()) {
+            <p class="error">{{ importError() }}</p>
+          }
+          <div class="form-actions">
+            <button type="button" class="btn" (click)="showImportModal.set(false)">Cancel</button>
+          </div>
+        </div>
+      </div>
+    }
+
     @if (showForm()) {
       <div class="modal-backdrop">
         <form class="card form-card po-form" [formGroup]="form" (ngSubmit)="onSubmit()">
           <h2>{{ editingId() ? 'Edit' : 'Add' }} Purchase Order</h2>
+          @if (importedNote()) {
+            <p class="stat-label">Fields below were guessed from the uploaded PDF — please review before saving.</p>
+          }
 
           <label>
             PO Number
@@ -392,6 +416,10 @@ export class PurchaseOrdersComponent implements OnInit {
   editingId = signal<number | null>(null);
   error = signal('');
 
+  showImportModal = signal(false);
+  importError = signal('');
+  importedNote = signal(false);
+
   form: FormGroup = this.fb.group({
     po_number: ['', Validators.required],
     customer: [null as number | null, Validators.required],
@@ -497,6 +525,7 @@ export class PurchaseOrdersComponent implements OnInit {
   onAdd(): void {
     this.editingId.set(null);
     this.error.set('');
+    this.importedNote.set(false);
     this.reviewNotes.set([]);
     this.form.reset({
       po_number: '',
@@ -515,6 +544,7 @@ export class PurchaseOrdersComponent implements OnInit {
   onEdit(row: PurchaseOrder): void {
     this.editingId.set(row.id ?? null);
     this.error.set('');
+    this.importedNote.set(false);
     this.reviewNotes.set(row.review_notes ?? []);
     this.form.reset({
       po_number: row.po_number,
@@ -536,6 +566,36 @@ export class PurchaseOrdersComponent implements OnInit {
   onDelete(row: PurchaseOrder): void {
     if (!confirm('Delete this record?')) return;
     this.poApi.delete(row.id!).subscribe(() => this.load());
+  }
+
+  onImportClick(): void {
+    this.importError.set('');
+    this.showImportModal.set(true);
+  }
+
+  onImportFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.importError.set('');
+    const formData = new FormData();
+    formData.append('file', file);
+    this.http
+      .post<{ raw_text: string; guessed: { po_number: string | null; due_date: string | null } }>(
+        `${environment.apiUrl}/po-import/parse/`,
+        formData
+      )
+      .subscribe({
+        next: (res) => {
+          this.showImportModal.set(false);
+          this.onAdd();
+          this.importedNote.set(true);
+          if (res.guessed.po_number) this.form.patchValue({ po_number: res.guessed.po_number });
+          if (res.guessed.due_date) this.form.patchValue({ due_date: res.guessed.due_date });
+        },
+        error: (err) => this.importError.set(extractErrorMessage(err)),
+      });
   }
 
   addNote(): void {
@@ -568,4 +628,14 @@ export class PurchaseOrdersComponent implements OnInit {
       this.load();
     });
   }
+}
+
+function extractErrorMessage(err: any): string {
+  const body = err?.error;
+  if (!body) return 'Something went wrong.';
+  if (typeof body === 'string') return body;
+  if (body.detail) return body.detail;
+  const firstKey = Object.keys(body)[0];
+  const val = firstKey ? body[firstKey] : null;
+  return Array.isArray(val) ? val[0] : String(val ?? 'Something went wrong.');
 }

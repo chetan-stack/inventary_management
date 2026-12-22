@@ -1,4 +1,7 @@
+import io
+
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -30,6 +33,34 @@ from .models import (
 from .views import work_order_passed_final_inspection
 
 User = get_user_model()
+
+
+def _make_pdf(text_lines):
+    """Build a minimal valid single-page PDF containing `text_lines` as
+    readable text, by hand (no extra dependency) — just enough object/xref
+    structure for pypdf's PdfReader to parse it, for the PO-import test
+    fixture below."""
+    content = '\n'.join(f'BT /F1 12 Tf 50 {750 - 20 * i} Td ({line}) Tj ET' for i, line in enumerate(text_lines)).encode('latin-1')
+    objects = [
+        b'<< /Type /Catalog /Pages 2 0 R >>',
+        b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        b'<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 5 0 R >> >> /MediaBox [0 0 612 792] /Contents 4 0 R >>',
+        b'<< /Length ' + str(len(content)).encode() + b' >>\nstream\n' + content + b'\nendstream',
+        b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    ]
+    out = io.BytesIO()
+    out.write(b'%PDF-1.4\n')
+    offsets = []
+    for i, obj in enumerate(objects, start=1):
+        offsets.append(out.tell())
+        out.write(f'{i} 0 obj\n'.encode() + obj + b'\nendobj\n')
+    xref_offset = out.tell()
+    out.write(f'xref\n0 {len(objects) + 1}\n'.encode())
+    out.write(b'0000000000 65535 f \n')
+    for off in offsets:
+        out.write(f'{off:010d} 00000 n \n'.encode())
+    out.write(b'trailer\n<< /Size ' + str(len(objects) + 1).encode() + b' /Root 1 0 R >>\nstartxref\n' + str(xref_offset).encode() + b'\n%%EOF')
+    return out.getvalue()
 
 
 class CustomerApiTests(APITestCase):
@@ -1198,3 +1229,97 @@ class NotificationApiTests(APITestCase):
 
         guess_resp = self.client.post(f'/api/notifications/{other.id}/mark-read/')
         self.assertEqual(guess_resp.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class POImportParseApiTests(APITestCase):
+    def setUp(self):
+        self.company = Company.objects.create(name='PO Import Tester Co')
+        for role in ('sales', 'engineer', 'purchase'):
+            User.objects.create_user(username=f'pi_{role}', password='pass12345', role=role, company=self.company)
+
+    def _login(self, role):
+        token_resp = self.client.post('/api/token/', {'username': f'pi_{role}', 'password': 'pass12345'})
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token_resp.data['access']}")
+
+    def test_parses_po_number_and_due_date_from_pdf(self):
+        self._login('sales')
+        pdf_bytes = _make_pdf(['PO Number: PO-9999', 'Due Date: 2026-12-31'])
+        upload = SimpleUploadedFile('po.pdf', pdf_bytes, content_type='application/pdf')
+        resp = self.client.post('/api/po-import/parse/', {'file': upload}, format='multipart')
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertIn('PO-9999', resp.data['raw_text'])
+        # Best-effort regex, not a precise parser (see view docstring) — just
+        # check it found *something* plausible for a human to then correct.
+        self.assertIsNotNone(resp.data['guessed']['po_number'])
+        self.assertEqual(resp.data['guessed']['due_date'], '2026-12-31')
+
+    def test_non_pdf_upload_returns_400_not_500(self):
+        self._login('sales')
+        upload = SimpleUploadedFile('notes.txt', b'just some plain text, not a pdf', content_type='text/plain')
+        resp = self.client.post('/api/po-import/parse/', {'file': upload}, format='multipart')
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_engineer_and_admin_can_parse_purchase_role_cannot(self):
+        pdf_bytes = _make_pdf(['PO Number: PO-1'])
+
+        self._login('engineer')
+        upload = SimpleUploadedFile('po.pdf', pdf_bytes, content_type='application/pdf')
+        resp = self.client.post('/api/po-import/parse/', {'file': upload}, format='multipart')
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+        self._login('purchase')
+        upload = SimpleUploadedFile('po.pdf', pdf_bytes, content_type='application/pdf')
+        resp = self.client.post('/api/po-import/parse/', {'file': upload}, format='multipart')
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+
+
+class ScheduleSuggestionsApiTests(APITestCase):
+    def setUp(self):
+        self.company = Company.objects.create(name='Schedule Tester Co')
+        User.objects.create_user(username='sched_planner', password='pass12345', role='planner', company=self.company)
+        User.objects.create_user(username='sched_customer', password='pass12345', role='customer', company=self.company)
+        customer = Customer.objects.create(name='Acme Corp', company=self.company)
+        self.po = PurchaseOrder.objects.create(
+            company=self.company, po_number='PO-SCHED-1', customer=customer,
+            po_date='2026-01-01', due_date='2026-02-01',
+        )
+        self.wc_busy = WorkCenter.objects.create(company=self.company, code='WC-BUSY', name='Busy Mill')
+        self.wc_free = WorkCenter.objects.create(company=self.company, code='WC-FREE', name='Free Mill')
+
+    def _login(self, username):
+        token_resp = self.client.post('/api/token/', {'username': username, 'password': 'pass12345'})
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token_resp.data['access']}")
+
+    def test_suggests_least_loaded_eligible_work_center(self):
+        # An already-scheduled, still-open job keeps wc_busy loaded.
+        busy_line = POLine.objects.create(purchase_order=self.po, line_no=1, drawing_no='DWG-BUSY', qty=5)
+        WorkOrder.objects.create(po_line=busy_line, due_date='2026-02-01', work_center=self.wc_busy)
+
+        target_line = POLine.objects.create(purchase_order=self.po, line_no=2, drawing_no='DWG-TARGET', qty=10)
+        RoutingStep.objects.create(po_line=target_line, step_no=1, work_center=self.wc_busy, operation='Mill', hours_per_piece='1.00')
+        RoutingStep.objects.create(po_line=target_line, step_no=2, work_center=self.wc_free, operation='Deburr', hours_per_piece='0.50')
+        target_wo = WorkOrder.objects.create(po_line=target_line, due_date='2026-02-10')
+
+        self._login('sched_planner')
+        resp = self.client.get('/api/schedule-suggestions/')
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        suggestions = {s['work_order_id']: s for s in resp.data['suggestions']}
+        self.assertIn(target_wo.id, suggestions)
+        suggestion = suggestions[target_wo.id]
+        self.assertEqual(suggestion['suggested_work_center_id'], self.wc_free.id)
+        self.assertEqual(suggestion['po_number'], 'PO-SCHED-1')
+        self.assertEqual(suggestion['drawing_no'], 'DWG-TARGET')
+
+    def test_work_order_without_routing_steps_is_skipped(self):
+        line = POLine.objects.create(purchase_order=self.po, line_no=1, drawing_no='DWG-NOROUTE', qty=5)
+        WorkOrder.objects.create(po_line=line, due_date='2026-02-01')
+
+        self._login('sched_planner')
+        resp = self.client.get('/api/schedule-suggestions/')
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp.data['suggestions'], [])
+
+    def test_customer_role_forbidden(self):
+        self._login('sched_customer')
+        resp = self.client.get('/api/schedule-suggestions/')
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)

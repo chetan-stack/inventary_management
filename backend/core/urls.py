@@ -34,5 +34,7 @@ urlpatterns = [
     path('inventory-check/', views.InventoryCheckView.as_view(), name='inventory-check'),
     path('shop-floor/', views.ShopFloorBoardView.as_view(), name='shop-floor'),
     path('delivery-progress/', views.DeliveryProgressView.as_view(), name='delivery-progress'),
+    path('po-import/parse/', views.POImportParseView.as_view(), name='po-import-parse'),
+    path('schedule-suggestions/', views.ScheduleSuggestionsView.as_view(), name='schedule-suggestions'),
     path('', include(router.urls)),
 ]
