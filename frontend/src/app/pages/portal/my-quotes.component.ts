@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { environment } from '../../../environments/environment';
 
 interface PortalQuote {
@@ -13,11 +14,39 @@ interface PortalQuote {
 
 @Component({
   selector: 'app-my-quotes',
+  imports: [ReactiveFormsModule],
   template: `
-    <h1>My Quotes</h1>
+    <div class="table-toolbar">
+      <h1>My Quotes</h1>
+      <button type="button" class="btn btn-primary" (click)="showRequestForm.set(true)">+ Request a Quote</button>
+    </div>
     @if (actionError()) {
       <p class="error">{{ actionError() }}</p>
     }
+
+    @if (showRequestForm()) {
+      <div class="modal-backdrop">
+        <form class="card form-card" [formGroup]="requestForm" (ngSubmit)="onSubmitRequest()">
+          <h2>Request a Quote</h2>
+          <label>
+            Part Description
+            <input type="text" formControlName="part_description" />
+          </label>
+          <label>
+            Quantity
+            <input type="number" formControlName="quantity" />
+          </label>
+          @if (requestError()) {
+            <p class="error">{{ requestError() }}</p>
+          }
+          <div class="form-actions">
+            <button type="button" class="btn" (click)="showRequestForm.set(false)">Cancel</button>
+            <button type="submit" class="btn btn-primary" [disabled]="requestForm.invalid">Submit</button>
+          </div>
+        </form>
+      </div>
+    }
+
     <table class="table">
       <thead>
         <tr>
@@ -58,12 +87,33 @@ interface PortalQuote {
 })
 export class MyQuotesComponent implements OnInit {
   private http = inject(HttpClient);
+  private fb = inject(FormBuilder);
 
   rows = signal<PortalQuote[]>([]);
   actionError = signal('');
+  showRequestForm = signal(false);
+  requestError = signal('');
+
+  requestForm = this.fb.nonNullable.group({
+    part_description: ['', Validators.required],
+    quantity: [1, [Validators.required, Validators.min(1)]],
+  });
 
   ngOnInit(): void {
     this.load();
+  }
+
+  onSubmitRequest(): void {
+    if (this.requestForm.invalid) return;
+    this.requestError.set('');
+    this.http.post(`${environment.apiUrl}/portal/quotes/request/`, this.requestForm.getRawValue()).subscribe({
+      next: () => {
+        this.showRequestForm.set(false);
+        this.requestForm.reset({ part_description: '', quantity: 1 });
+        this.load();
+      },
+      error: (err) => this.requestError.set(extractErrorMessage(err)),
+    });
   }
 
   load(): void {

@@ -1,4 +1,5 @@
 import re
+import uuid
 from decimal import Decimal
 
 from django.db import transaction
@@ -84,8 +85,10 @@ from .serializers import (
     PurchaseOrderSerializer,
     QuoteSerializer,
     ReceiptSerializer,
+    RequestPortalQuoteSerializer,
     ReturnSerializer,
     ShipmentSerializer,
+    SubmitPortalOrderSerializer,
     SupplierOrderSerializer,
     SupplierSerializer,
     WorkCenterSerializer,
@@ -629,6 +632,24 @@ class MyOrdersViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         return PurchaseOrder.objects.filter(customer=self.request.user.customer).prefetch_related('lines')
 
+    @action(detail=False, methods=['post'], url_path='submit')
+    def submit(self, request):
+        """Customer "Submit PO" — creates a PO header only (no lines yet,
+        same reasoning as Quote.convert_to_po): staff adds drawings/BOM
+        through the normal PO editing flow afterward."""
+        serializer = SubmitPortalOrderSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        po = PurchaseOrder.objects.create(
+            company=request.user.company,
+            customer=request.user.customer,
+            po_number=serializer.validated_data['po_number'],
+            po_date=timezone.now().date(),
+            due_date=serializer.validated_data['due_date'],
+            status='new',
+            notes=serializer.validated_data['notes'],
+        )
+        return Response(PortalPurchaseOrderSerializer(po).data, status=201)
+
 
 class MyQuotesViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Quote.objects.none()
@@ -637,6 +658,23 @@ class MyQuotesViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         return Quote.objects.filter(customer=self.request.user.customer)
+
+    @action(detail=False, methods=['post'], url_path='request')
+    def request_quote(self, request):
+        """Customer "Request a quote" — price is left for Sales to fill in
+        after review, so it's created at 0 pending that."""
+        serializer = RequestPortalQuoteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        quote = Quote.objects.create(
+            company=request.user.company,
+            quote_no=f'RFQ-{uuid.uuid4().hex[:8].upper()}',
+            customer=request.user.customer,
+            part_description=serializer.validated_data['part_description'],
+            quantity=serializer.validated_data['quantity'],
+            price=Decimal('0'),
+            status='pending',
+        )
+        return Response(QuoteSerializer(quote).data, status=201)
 
     def _decide(self, request, pk, new_status):
         quote = self.get_object()

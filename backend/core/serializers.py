@@ -178,6 +178,22 @@ class ConvertQuoteSerializer(serializers.Serializer):
     due_date = serializers.DateField()
 
 
+class SubmitPortalOrderSerializer(serializers.Serializer):
+    """Customer-submitted PO request via the portal — a PO header only
+    (no lines yet, same reasoning as ConvertQuoteSerializer's PO-from-quote:
+    staff fills in drawings/BOM through the normal PO editing flow)."""
+    po_number = serializers.CharField()
+    due_date = serializers.DateField()
+    notes = serializers.CharField(required=False, allow_blank=True, default='')
+
+
+class RequestPortalQuoteSerializer(serializers.Serializer):
+    """Customer-submitted quote request via the portal — price is Sales'
+    to fill in after review, so it's not collected here."""
+    part_description = serializers.CharField()
+    quantity = serializers.IntegerField(min_value=1)
+
+
 class InventorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Inventory

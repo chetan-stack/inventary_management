@@ -1,4 +1,5 @@
 import io
+from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -1087,6 +1088,29 @@ class CustomerPortalApiTests(APITestCase):
         self._login('portal_a')
         self.assertEqual(self.client.get('/api/customers/').status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(self.client.get('/api/purchase-orders/').status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_customer_can_submit_po(self):
+        self._login('portal_a')
+        resp = self.client.post('/api/portal/orders/submit/', {
+            'po_number': 'PO-SUBMITTED-1', 'due_date': '2026-05-01', 'notes': 'from customer',
+        })
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        po = PurchaseOrder.objects.get(po_number='PO-SUBMITTED-1')
+        self.assertEqual(po.customer, self.customer_a)
+        self.assertEqual(po.company, self.company)
+        self.assertEqual(po.status, 'new')
+        self.assertEqual(po.lines.count(), 0)
+
+    def test_customer_can_request_quote(self):
+        self._login('portal_a')
+        resp = self.client.post('/api/portal/quotes/request/', {
+            'part_description': 'Custom bracket', 'quantity': 10,
+        })
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        quote = Quote.objects.get(quote_no=resp.data['quote_no'])
+        self.assertEqual(quote.customer, self.customer_a)
+        self.assertEqual(quote.status, 'pending')
+        self.assertEqual(quote.price, Decimal('0'))
 
 
 class CompanySettingsApiTests(APITestCase):

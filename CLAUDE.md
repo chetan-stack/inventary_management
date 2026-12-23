@@ -50,6 +50,10 @@ Job-shop system per `machine-shop-spec.md`. Phase 1 built: login/JWT, roles, mas
 
 - M13: new dependency `pypdf` (`requirements.txt`) for PDF text extraction. `POImportParseView` (`POST /api/po-import/parse/`, plain `APIView`, `PurchaseOrderPermission`) extracts `raw_text` via `PdfReader` + best-effort `_guess_po_number`/`_guess_due_date` regexes (`core/views.py`) for a human to review/correct — it does NOT create anything; the actual PO write still goes through the existing `POST /api/purchase-orders/`, one source of truth. Bad/non-PDF upload returns 400 (`pypdf.errors.PyPdfError` caught), not 500. `ScheduleSuggestionsView` (`GET /api/schedule-suggestions/`, read-only `RolePermission` like `InventoryCheckView`/`ShopFloorBoardView`) suggests, for every work-center-less `WorkOrder`, the least-loaded work center among its `po_line.routing_steps` candidates (skipped if none) and today's date — `# ponytail:` marked naive heuristic, not a real finite-capacity scheduler. `_open_job_counts(company)` (`core/views.py`, next to `ShopFloorBoardView`) is a small standalone helper mirroring (not sharing code with) `ShopFloorBoardView.work_center_load`'s open-jobs definition ("`complete` qty < `po_line.qty`") — keep both in sync if that definition ever changes.
 
-## Definition of done (Phase 1)
+## Definition of done
 
-`python manage.py test` passes; `ng build` compiles; can log in via `/login`, see dashboard counts, and CRUD each master-data entity through both the Angular UI and `/admin/`.
+`python manage.py test` passes (67 tests); `ng build` compiles. All 13 roadmap milestones
+(see `C:\Users\chetan.sethi\.claude\plans\nifty-sauteeing-marble.md`) are built — full flow from
+quote through invoice/payment, plus the customer portal. See the project README.md's "Features,
+by module" and "Deferred / out of scope" sections for the current feature list and what's
+intentionally not built.
