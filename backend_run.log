@@ -1,1 +1,245 @@
 Watching for file changes with StatReloader
+Unauthorized: /api/
+[24/Dec/2026 12:56:48] "GET /api/ HTTP/1.1" 401 58
+[24/Dec/2026 12:57:58] "OPTIONS /api/token/ HTTP/1.1" 200 0
+[24/Dec/2026 12:58:01] "POST /api/token/ HTTP/1.1" 200 489
+[24/Dec/2026 12:58:01] "OPTIONS /api/me/ HTTP/1.1" 200 0
+[24/Dec/2026 12:58:01] "GET /api/me/ HTTP/1.1" 200 93
+[24/Dec/2026 12:58:01] "OPTIONS /api/customers/ HTTP/1.1" 200 0
+[24/Dec/2026 12:58:01] "OPTIONS /api/suppliers/ HTTP/1.1" 200 0
+[24/Dec/2026 12:58:01] "OPTIONS /api/materials/ HTTP/1.1" 200 0
+[24/Dec/2026 12:58:01] "OPTIONS /api/parts/ HTTP/1.1" 200 0
+[24/Dec/2026 12:58:01] "OPTIONS /api/work-centers/ HTTP/1.1" 200 0
+[24/Dec/2026 12:58:01] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 12:58:01] "GET /api/materials/ HTTP/1.1" 200 550
+[24/Dec/2026 12:58:01] "GET /api/parts/ HTTP/1.1" 200 431
+[24/Dec/2026 12:58:01] "GET /api/suppliers/ HTTP/1.1" 200 544
+[24/Dec/2026 12:58:01] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 12:58:05] "OPTIONS /api/quotes/ HTTP/1.1" 200 0
+[24/Dec/2026 12:58:05] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 12:58:05] "GET /api/quotes/ HTTP/1.1" 200 437
+[24/Dec/2026 12:58:07] "OPTIONS /api/purchase-orders/ HTTP/1.1" 200 0
+[24/Dec/2026 12:58:07] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 12:58:07] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 12:58:07] "GET /api/materials/ HTTP/1.1" 200 550
+[24/Dec/2026 12:58:07] "GET /api/purchase-orders/ HTTP/1.1" 200 1402
+[24/Dec/2026 12:58:20] "OPTIONS /api/inventory/ HTTP/1.1" 200 0
+[24/Dec/2026 12:58:20] "GET /api/inventory/ HTTP/1.1" 200 340
+[24/Dec/2026 12:58:21] "OPTIONS /api/inventory-check/ HTTP/1.1" 200 0
+[24/Dec/2026 12:58:21] "GET /api/inventory-check/ HTTP/1.1" 200 272
+[24/Dec/2026 12:58:22] "OPTIONS /api/supplier-orders/ HTTP/1.1" 200 0
+[24/Dec/2026 12:58:22] "GET /api/inventory/ HTTP/1.1" 200 340
+[24/Dec/2026 12:58:22] "GET /api/suppliers/ HTTP/1.1" 200 544
+[24/Dec/2026 12:58:22] "GET /api/purchase-orders/ HTTP/1.1" 200 1402
+[24/Dec/2026 12:58:22] "GET /api/supplier-orders/ HTTP/1.1" 200 447
+[24/Dec/2026 12:58:24] "OPTIONS /api/shop-floor/ HTTP/1.1" 200 0
+[24/Dec/2026 12:58:24] "GET /api/shop-floor/ HTTP/1.1" 200 460
+[24/Dec/2026 12:58:29] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 12:58:29] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 12:58:29] "GET /api/materials/ HTTP/1.1" 200 550
+[24/Dec/2026 12:58:29] "GET /api/purchase-orders/ HTTP/1.1" 200 1402
+[24/Dec/2026 12:58:31] "GET /api/inventory/ HTTP/1.1" 200 340
+[24/Dec/2026 12:58:33] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 12:58:33] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 12:58:33] "GET /api/materials/ HTTP/1.1" 200 550
+[24/Dec/2026 12:58:33] "GET /api/purchase-orders/ HTTP/1.1" 200 1402
+[24/Dec/2026 12:59:08] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 12:59:17] "GET /api/inventory/ HTTP/1.1" 200 340
+[24/Dec/2026 12:59:19] "GET /api/inventory-check/ HTTP/1.1" 200 272
+[24/Dec/2026 12:59:21] "GET /api/materials/ HTTP/1.1" 200 550
+[24/Dec/2026 12:59:21] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 12:59:21] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 12:59:21] "GET /api/purchase-orders/ HTTP/1.1" 200 1402
+Unauthorized: /api/materials/
+[24/Dec/2026 13:03:13] "GET /api/materials/ HTTP/1.1" 401 172
+[24/Dec/2026 13:03:26] "POST /api/token/ HTTP/1.1" 200 489
+[24/Dec/2026 13:03:26] "GET /api/me/ HTTP/1.1" 200 93
+[24/Dec/2026 13:03:26] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 13:03:26] "GET /api/parts/ HTTP/1.1" 200 431
+[24/Dec/2026 13:03:26] "GET /api/materials/ HTTP/1.1" 200 550
+[24/Dec/2026 13:03:26] "GET /api/suppliers/ HTTP/1.1" 200 544
+[24/Dec/2026 13:03:26] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 13:03:28] "GET /api/materials/ HTTP/1.1" 200 550
+[24/Dec/2026 13:03:36] "OPTIONS /api/work-orders/ HTTP/1.1" 200 0
+[24/Dec/2026 13:03:36] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 13:03:36] "GET /api/work-orders/ HTTP/1.1" 200 187
+[24/Dec/2026 13:03:36] "GET /api/purchase-orders/ HTTP/1.1" 200 1402
+[24/Dec/2026 13:03:57] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 13:03:57] "GET /api/materials/ HTTP/1.1" 200 550
+[24/Dec/2026 13:03:57] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 13:03:57] "GET /api/purchase-orders/ HTTP/1.1" 200 1402
+[24/Dec/2026 13:06:56] "OPTIONS /api/token/ HTTP/1.1" 200 0
+[24/Dec/2026 13:06:59] "POST /api/token/ HTTP/1.1" 200 491
+[24/Dec/2026 13:06:59] "OPTIONS /api/me/ HTTP/1.1" 200 0
+[24/Dec/2026 13:06:59] "GET /api/me/ HTTP/1.1" 200 117
+[24/Dec/2026 13:06:59] "OPTIONS /api/customers/ HTTP/1.1" 200 0
+[24/Dec/2026 13:06:59] "OPTIONS /api/suppliers/ HTTP/1.1" 200 0
+[24/Dec/2026 13:06:59] "OPTIONS /api/materials/ HTTP/1.1" 200 0
+[24/Dec/2026 13:06:59] "OPTIONS /api/parts/ HTTP/1.1" 200 0
+[24/Dec/2026 13:06:59] "OPTIONS /api/work-centers/ HTTP/1.1" 200 0
+Forbidden: /api/suppliers/
+Forbidden: /api/parts/
+Forbidden: /api/work-centers/
+[24/Dec/2026 13:06:59] "GET /api/suppliers/ HTTP/1.1" 403 63
+Forbidden: /api/materials/
+[24/Dec/2026 13:06:59] "GET /api/parts/ HTTP/1.1" 403 63
+Forbidden: /api/customers/
+[24/Dec/2026 13:06:59] "GET /api/work-centers/ HTTP/1.1" 403 63
+[24/Dec/2026 13:06:59] "GET /api/materials/ HTTP/1.1" 403 63
+[24/Dec/2026 13:06:59] "GET /api/customers/ HTTP/1.1" 403 63
+[24/Dec/2026 13:07:03] "OPTIONS /api/portal/orders/ HTTP/1.1" 200 0
+[24/Dec/2026 13:07:03] "OPTIONS /api/portal/quotes/ HTTP/1.1" 200 0
+[24/Dec/2026 13:07:03] "OPTIONS /api/portal/invoices/ HTTP/1.1" 200 0
+[24/Dec/2026 13:07:03] "GET /api/portal/quotes/ HTTP/1.1" 200 437
+[24/Dec/2026 13:07:03] "GET /api/portal/invoices/ HTTP/1.1" 200 2
+[24/Dec/2026 13:07:03] "GET /api/portal/orders/ HTTP/1.1" 200 478
+[24/Dec/2026 13:07:05] "GET /api/portal/orders/ HTTP/1.1" 200 478
+[24/Dec/2026 13:10:15] "OPTIONS /api/purchase-orders/1/review-notes/ HTTP/1.1" 200 0
+Unauthorized: /api/purchase-orders/1/review-notes/
+[24/Dec/2026 13:10:15] "POST /api/purchase-orders/1/review-notes/ HTTP/1.1" 401 172
+[24/Dec/2026 13:10:29] "POST /api/token/ HTTP/1.1" 200 489
+[24/Dec/2026 13:10:29] "GET /api/me/ HTTP/1.1" 200 93
+[24/Dec/2026 13:10:29] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 13:10:29] "GET /api/suppliers/ HTTP/1.1" 200 544
+[24/Dec/2026 13:10:29] "GET /api/materials/ HTTP/1.1" 200 550
+[24/Dec/2026 13:10:29] "GET /api/parts/ HTTP/1.1" 200 431
+[24/Dec/2026 13:10:29] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 13:10:32] "GET /api/materials/ HTTP/1.1" 200 550
+[24/Dec/2026 13:10:32] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 13:10:32] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 13:10:32] "GET /api/purchase-orders/ HTTP/1.1" 200 1402
+[24/Dec/2026 13:10:53] "OPTIONS /api/purchase-orders/1/ HTTP/1.1" 200 0
+[24/Dec/2026 13:10:53] "PATCH /api/purchase-orders/1/ HTTP/1.1" 200 864
+[24/Dec/2026 13:10:53] "GET /api/purchase-orders/ HTTP/1.1" 200 1482
+[24/Dec/2026 13:11:03] "GET /api/me/ HTTP/1.1" 200 117
+[24/Dec/2026 13:11:04] "GET /api/portal/orders/ HTTP/1.1" 200 478
+[24/Dec/2026 13:11:46] "GET /api/portal/quotes/ HTTP/1.1" 200 437
+[24/Dec/2026 13:12:02] "OPTIONS /api/portal/quotes/2/accept/ HTTP/1.1" 200 0
+Unauthorized: /api/portal/quotes/2/accept/
+[24/Dec/2026 13:12:02] "POST /api/portal/quotes/2/accept/ HTTP/1.1" 401 172
+[24/Dec/2026 13:12:18] "POST /api/token/ HTTP/1.1" 200 491
+[24/Dec/2026 13:12:18] "GET /api/me/ HTTP/1.1" 200 117
+Forbidden: /api/customers/
+[24/Dec/2026 13:12:18] "GET /api/customers/ HTTP/1.1" 403 63
+Forbidden: /api/materials/
+[24/Dec/2026 13:12:18,185] - Broken pipe from ('127.0.0.1', 62796)
+Forbidden: /api/work-centers/
+Forbidden: /api/suppliers/
+Forbidden: /api/parts/
+[24/Dec/2026 13:12:18,237] - Broken pipe from ('127.0.0.1', 62797)
+[24/Dec/2026 13:12:18,237] - Broken pipe from ('127.0.0.1', 62800)
+[24/Dec/2026 13:12:18,238] - Broken pipe from ('127.0.0.1', 62798)
+[24/Dec/2026 13:12:20] "GET /api/portal/orders/ HTTP/1.1" 200 478
+[24/Dec/2026 13:12:23] "GET /api/portal/quotes/ HTTP/1.1" 200 437
+[24/Dec/2026 13:12:24] "POST /api/portal/quotes/2/accept/ HTTP/1.1" 200 216
+[24/Dec/2026 13:12:24] "GET /api/portal/quotes/ HTTP/1.1" 200 438
+[24/Dec/2026 13:12:27] "OPTIONS /api/portal/shipments/ HTTP/1.1" 200 0
+[24/Dec/2026 13:12:27] "GET /api/portal/shipments/ HTTP/1.1" 200 2
+[24/Dec/2026 13:12:29] "GET /api/portal/invoices/ HTTP/1.1" 200 2
+[24/Dec/2026 13:12:31] "GET /api/portal/orders/ HTTP/1.1" 200 478
+[24/Dec/2026 13:12:39] "GET /api/parts/ HTTP/1.1" 200 431
+[24/Dec/2026 13:12:39] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 13:12:39] "GET /api/materials/ HTTP/1.1" 200 550
+[24/Dec/2026 13:12:39] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 13:12:39] "GET /api/suppliers/ HTTP/1.1" 200 544
+[24/Dec/2026 13:12:44] "GET /api/inventory/ HTTP/1.1" 200 340
+[24/Dec/2026 13:12:45] "GET /api/shop-floor/ HTTP/1.1" 200 342
+[24/Dec/2026 13:12:48] "GET /api/work-orders/ HTTP/1.1" 200 2
+[24/Dec/2026 13:12:48] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 13:12:48] "GET /api/purchase-orders/ HTTP/1.1" 200 1482
+[24/Dec/2026 13:12:49] "OPTIONS /api/schedule-suggestions/ HTTP/1.1" 200 0
+[24/Dec/2026 13:12:49] "GET /api/schedule-suggestions/ HTTP/1.1" 200 18
+[24/Dec/2026 13:12:52] "GET /api/materials/ HTTP/1.1" 200 550
+[24/Dec/2026 13:12:52] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 13:12:52] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 13:12:52] "GET /api/purchase-orders/ HTTP/1.1" 200 1482
+[24/Dec/2026 13:15:19] "POST /api/token/ HTTP/1.1" 200 489
+[24/Dec/2026 13:15:19] "GET /api/me/ HTTP/1.1" 200 104
+[24/Dec/2026 13:15:19] "GET /api/materials/ HTTP/1.1" 200 550
+[24/Dec/2026 13:15:19] "GET /api/parts/ HTTP/1.1" 200 431
+[24/Dec/2026 13:15:19] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 13:15:19] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 13:15:19] "GET /api/suppliers/ HTTP/1.1" 200 544
+[24/Dec/2026 13:15:21] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 13:15:21] "GET /api/materials/ HTTP/1.1" 200 550
+[24/Dec/2026 13:15:21] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 13:15:21] "GET /api/purchase-orders/ HTTP/1.1" 200 1482
+[24/Dec/2026 13:15:22] "GET /api/inventory/ HTTP/1.1" 200 340
+[24/Dec/2026 13:15:22] "GET /api/shop-floor/ HTTP/1.1" 200 342
+[24/Dec/2026 13:15:23] "GET /api/inventory-check/ HTTP/1.1" 200 272
+[24/Dec/2026 13:15:24] "GET /api/inventory/ HTTP/1.1" 200 340
+[24/Dec/2026 13:15:24] "GET /api/suppliers/ HTTP/1.1" 200 544
+[24/Dec/2026 13:15:24] "GET /api/supplier-orders/ HTTP/1.1" 200 447
+[24/Dec/2026 13:15:24] "GET /api/purchase-orders/ HTTP/1.1" 200 1482
+[24/Dec/2026 13:15:24] "GET /api/shop-floor/ HTTP/1.1" 200 342
+[24/Dec/2026 13:15:25] "GET /api/work-orders/ HTTP/1.1" 200 2
+[24/Dec/2026 13:15:25] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 13:15:25] "GET /api/purchase-orders/ HTTP/1.1" 200 1482
+[24/Dec/2026 13:15:26] "GET /api/schedule-suggestions/ HTTP/1.1" 200 18
+[24/Dec/2026 13:15:26] "OPTIONS /api/outside-process-jobs/ HTTP/1.1" 200 0
+[24/Dec/2026 13:15:26] "GET /api/work-orders/ HTTP/1.1" 200 2
+[24/Dec/2026 13:15:26] "GET /api/suppliers/ HTTP/1.1" 200 544
+[24/Dec/2026 13:15:26] "GET /api/outside-process-jobs/ HTTP/1.1" 200 2
+[24/Dec/2026 13:15:27] "OPTIONS /api/inspections/ HTTP/1.1" 200 0
+[24/Dec/2026 13:15:27] "GET /api/work-orders/ HTTP/1.1" 200 2
+[24/Dec/2026 13:15:27] "GET /api/inspections/ HTTP/1.1" 200 2
+[24/Dec/2026 13:15:29] "OPTIONS /api/shipments/ HTTP/1.1" 200 0
+[24/Dec/2026 13:15:29] "GET /api/work-orders/ HTTP/1.1" 200 2
+[24/Dec/2026 13:15:29] "GET /api/shipments/ HTTP/1.1" 200 2
+[24/Dec/2026 13:15:31] "OPTIONS /api/delivery-progress/ HTTP/1.1" 200 0
+[24/Dec/2026 13:15:31] "GET /api/delivery-progress/ HTTP/1.1" 200 243
+[24/Dec/2026 13:15:31] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 13:15:36] "GET /api/delivery-progress/ HTTP/1.1" 200 243
+[24/Dec/2026 13:16:55] "GET /api/inventory-check/ HTTP/1.1" 200 272
+[24/Dec/2026 13:16:57] "OPTIONS /api/purchase-orders/ HTTP/1.1" 200 0
+[24/Dec/2026 13:16:57] "GET /api/suppliers/ HTTP/1.1" 200 544
+[24/Dec/2026 13:16:57] "GET /api/supplier-orders/ HTTP/1.1" 200 447
+[24/Dec/2026 13:16:57] "GET /api/inventory/ HTTP/1.1" 200 340
+[24/Dec/2026 13:16:57] "GET /api/purchase-orders/ HTTP/1.1" 200 1482
+[24/Dec/2026 13:17:22] "OPTIONS /api/work-centers/ HTTP/1.1" 200 0
+[24/Dec/2026 13:17:22] "GET /api/materials/ HTTP/1.1" 200 550
+[24/Dec/2026 13:17:22] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 13:17:22] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 13:17:22] "GET /api/purchase-orders/ HTTP/1.1" 200 1482
+[24/Dec/2026 13:17:24] "GET /api/inventory/ HTTP/1.1" 200 340
+[24/Dec/2026 13:17:25] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 13:17:25] "GET /api/quotes/ HTTP/1.1" 200 438
+[24/Dec/2026 13:18:43] "OPTIONS /api/notifications/ HTTP/1.1" 200 0
+[24/Dec/2026 13:18:43] "GET /api/notifications/ HTTP/1.1" 200 2
+[24/Dec/2026 13:18:46] "GET /api/inventory/ HTTP/1.1" 200 340
+[24/Dec/2026 13:18:48] "OPTIONS /api/work-orders/ HTTP/1.1" 200 0
+[24/Dec/2026 13:18:48] "GET /api/inspections/ HTTP/1.1" 200 2
+[24/Dec/2026 13:18:48] "GET /api/work-orders/ HTTP/1.1" 200 2
+[24/Dec/2026 13:18:49] "GET /api/work-orders/ HTTP/1.1" 200 2
+[24/Dec/2026 13:18:49] "GET /api/shipments/ HTTP/1.1" 200 2
+[24/Dec/2026 13:18:51] "OPTIONS /api/suppliers/ HTTP/1.1" 200 0
+[24/Dec/2026 13:18:51] "OPTIONS /api/parts/ HTTP/1.1" 200 0
+[24/Dec/2026 13:18:51] "GET /api/work-centers/ HTTP/1.1" 200 492
+[24/Dec/2026 13:18:51] "GET /api/materials/ HTTP/1.1" 200 550
+[24/Dec/2026 13:18:51] "GET /api/customers/ HTTP/1.1" 200 928
+[24/Dec/2026 13:18:51] "GET /api/parts/ HTTP/1.1" 200 431
+[24/Dec/2026 13:18:51] "GET /api/suppliers/ HTTP/1.1" 200 544
+D:\Desktop\inventary_management\backend\config\settings.py changed, reloading.
+Performing system checks...
+
+System check identified no issues (0 silenced).
+December 24, 2026 - 12:55:56
+Django version 5.2.20, using settings 'config.settings'
+Starting development server at http://0.0.0.0:8000/
+Quit the server with CTRL-BREAK.
+
+WARNING: This is a development server. Do not use it in a production setting. Use a production WSGI or ASGI server instead.
+For more information on production servers see: https://docs.djangoproject.com/en/5.2/howto/deployment/
+Watching for file changes with StatReloader
+D:\Desktop\inventary_management\backend\config\settings.py changed, reloading.
+Performing system checks...
+
+System check identified no issues (0 silenced).
+December 24, 2026 - 13:33:43
+Django version 5.2.20, using settings 'config.settings'
+Starting development server at http://0.0.0.0:8000/
+Quit the server with CTRL-BREAK.
+
+WARNING: This is a development server. Do not use it in a production setting. Use a production WSGI or ASGI server instead.
+For more information on production servers see: https://docs.djangoproject.com/en/5.2/howto/deployment/
+Watching for file changes with StatReloader
